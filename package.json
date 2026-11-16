@@ -1,0 +1,35 @@
+{
+  "name": "prikas",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=22.17 <23"
+  },
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w frontend",
+    "lint": "eslint .",
+    "test": "npm run test -w backend",
+    "migrate": "npm run migrate -w backend",
+    "seed": "npm run seed -w backend",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "seed:divisions": "npm run seed:divisions -w backend",
+    "seed:transaction-types": "npm run seed:transaction-types -w backend",
+    "seed:rating-criteria": "npm run seed:rating-criteria -w backend",
+    "seed:weight-model": "npm run seed:weight-model -w backend",
+    "seed:superadmin": "npm run seed:superadmin -w backend"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.5",
+    "eslint": "9.39.1",
+    "@eslint/js": "9.39.1",
+    "globals": "16.5.0",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "eslint-plugin-react": "7.37.5",
+    "prettier": "3.8.3"
+  }
+}
