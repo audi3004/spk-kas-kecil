@@ -11,7 +11,9 @@ const password = z
 const fields = {
   username,
   name: z.string().trim().min(1, 'Nama wajib diisi.').max(120),
-  roleCode: z.enum(['PEMOHON', 'KEUANGAN', 'ADMINISTRATOR']),
+  roleCode: z
+    .string()
+    .regex(/^[A-Z][A-Z0-9_]{2,31}$/, 'Kode hak akses tidak valid.'),
   active: z.boolean(),
 };
 module.exports = {

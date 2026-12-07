@@ -41,3 +41,19 @@ RequestController -> RequestService -> RequestRepository -> Request menjaga pemb
 ## Approval, fakta dan audit
 
 POST /requests/:id/review memeriksa Administrator/Keuangan pada route dan service. Validator strict membatasi input pemeriksaan menjadi tindakan, revisi, catatan, dampak dan kondisi pengganti. Field finansial/identitas tidak dapat diubah melalui review. Domain requestWorkflow memisahkan aturan transisi dari ORM/UI. Perubahan fakta sesudah valid membatalkan validasi; persetujuan hanya terhadap fakta yang terakhir diverifikasi. Mutasi dan RequestEvent ditulis atomik, dikunci per Request dan dilindungi revisi optimistis. Snapshot sebelum/sesudah menjaga fakta pemohon maupun perubahan pemeriksa, termasuk data lama yang belum memiliki audit pengajuan awal. Riwayat dibaca dengan otorisasi detail request yang sama. Koreksi pemohon tetap hanya pada record milik sendiri berstatus RETURNED, dan tidak dapat dihapus. Tidak ada perhitungan rating/ranking, pencairan, atau pembukaan ulang keputusan final.
+
+## Master kondisi dan snapshot kategori
+
+C3/C5 memakai RatingRule sebagai satu sumber pilihan, dengan active boolean. Menu master khusus merupakan editor terfokus dari RatingCriteria yang sama. Options baca Pemohon/Keuangan berisi pilihan aktif dan keterangan; API mutasi master tetap Administrator. Request menyimpan ID pilihan dan snapshot JSON terpisah dari label legacy. Service menolak ID lintas kriteria/tidak aktif serta rating/label kiriman client. Resolusi master memakai lock kriteria lalu rule secara konsisten C3 kemudian C5; PUT master mengunci kriteria yang sama sehingga pembacaan tidak bertabrakan dengan penggantian aturan. Record lama/terminal dan audit tidak diubah otomatis oleh master. Bobot Fuzzy AHP dan scoring akhir tidak dijalankan oleh perubahan ini.
+
+## Tahap pemeriksaan dan keputusan
+
+Role.approvalStage NONE/CHECKER/APPROVER dibawa dalam profil autentikasi. Service request memeriksa canCheck/canApprove setelah izin menu, sebelum transaksi mutasi. Validator memisahkan payload Checker yang dapat membawa pilihan kriteria dari payload keputusan yang hanya menerima action/revision/note. APPROVE/REJECT memeriksa VERIFIED serta audit Checker terbaru dan aktor berbeda. Riwayat menyimpan performedAs dalam snapshot, sehingga perubahan role aktor kemudian tidak menghapus konteks tahap. Default Administrator tetap penuh untuk menu administrasi tetapi tidak memiliki kewenangan Checker.
+
+## Dashboard
+
+DashboardController -> DashboardService -> DashboardRepository menyediakan agregat baca saja dengan transaksi REPEATABLE READ. Domain dashboard menangani kalender Jakarta, penjumlahan string desimal via BigInt dan pengisian status/bulan kosong. Query menggunakan parameter dari sesi server, bukan scope/userId client. Agregat/deskripsi dinamis mengikuti izin menu; role tanpa requests/approvals tidak memperoleh agregat permohonan. Antrean koreksi pribadi tetap memakai userId walaupun scope baca ALL. Timestamp parameter raw SQL diformat eksplisit UTC sebelum replacement agar tidak bergeser mengikuti zona waktu host. Metadata model/aturan/pengguna/role dibatasi izin modul masing-masing.
+
+## Prioritas Pengajuan
+
+PriorityService membaca model aktif, aturan dan kandidat dalam transaksi REPEATABLE READ, menghitung ulang bobot melalui domain fuzzyAhp lalu mengagregasi rating melalui domain priority. C3/C5 memakai snapshot audit Checker; C1/C2/C4 memakai master saat hitung. Prioritas hanya memproses VERIFIED dengan revisi audit yang cocok; data tidak layak dikembalikan sebagai excluded. Semua input/filter di-whitelist dan query literal LOCATE memakai parameter. PriorityBatch menyimpan snapshot immutable dan metadata ringan; model/user yang dirujuk dilindungi FK. Halaman dimuat terpisah dan memisahkan formulir hitung, hasil, rincian kontribusi serta riwayat. Tidak ada mutasi request/keputusan pada proses peringkat.

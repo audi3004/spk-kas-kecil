@@ -6,6 +6,33 @@ const Role = db.define(
   {
     code: { type: DataTypes.STRING(32), primaryKey: true },
     name: { type: DataTypes.STRING(80), allowNull: false },
+    description: {
+      type: DataTypes.STRING(500),
+      allowNull: false,
+      defaultValue: '',
+    },
+    menuKeys: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+    approvalStage: {
+      type: DataTypes.STRING(8),
+      allowNull: false,
+      defaultValue: 'NONE',
+    },
+    requestScope: {
+      type: DataTypes.STRING(3),
+      allowNull: false,
+      defaultValue: 'OWN',
+    },
+    canCreateRequests: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    revision: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: false,
+      defaultValue: 0,
+    },
   },
   { ...options, tableName: 'roles' },
 );
@@ -109,6 +136,7 @@ const RatingRule = db.define(
   {
     id: { type: DataTypes.UUID, primaryKey: true, allowNull: false },
     criterionCode: { type: DataTypes.STRING(2), allowNull: false },
+    active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     label: { type: DataTypes.STRING(120), allowNull: false },
     description: DataTypes.STRING(500),
     score: { type: DataTypes.TINYINT.UNSIGNED, allowNull: false },
@@ -200,6 +228,10 @@ const Request = db.define(
       allowNull: false,
       defaultValue: 0,
     },
+    impactRuleId: DataTypes.UUID,
+    substituteRuleId: DataTypes.UUID,
+    impactSelection: DataTypes.JSON,
+    substituteSelection: DataTypes.JSON,
     submittedAt: DataTypes.DATE,
   },
   { ...options, tableName: 'requests' },
@@ -244,7 +276,28 @@ RequestEvent.belongsTo(User, {
   onDelete: 'RESTRICT',
   onUpdate: 'CASCADE',
 });
+const PriorityBatch = db.define(
+  'PriorityBatch',
+  {
+    id: { type: DataTypes.UUID, primaryKey: true },
+    name: { type: DataTypes.STRING(120), allowNull: false },
+    referenceDate: { type: DataTypes.DATEONLY, allowNull: false },
+    overduePolicy: { type: DataTypes.STRING(16), allowNull: false },
+    modelId: { type: DataTypes.UUID, allowNull: false },
+    modelVersion: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    candidateCount: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    rankedCount: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    excludedCount: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    totalAmount: { type: DataTypes.STRING(40), allowNull: false },
+    createdBy: { type: DataTypes.UUID, allowNull: false },
+    createdByName: { type: DataTypes.STRING(120), allowNull: false },
+    snapshot: { type: DataTypes.JSON, allowNull: false },
+    createdAt: { type: DataTypes.DATE, allowNull: false },
+  },
+  { tableName: 'priority_batches', timestamps: false, underscored: true },
+);
 module.exports = {
+  PriorityBatch,
   RequestEvent,
   Request,
   db,

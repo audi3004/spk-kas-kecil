@@ -1,3 +1,4 @@
+import { firstMenuPath } from '../../app/menu';
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { InputText } from 'primereact/inputtext';
@@ -12,7 +13,7 @@ export function Login() {
     [password, setPassword] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={firstMenuPath(user)} replace />;
   async function submit(e) {
     e.preventDefault();
     setBusy(true);

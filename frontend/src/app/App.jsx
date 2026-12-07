@@ -1,3 +1,9 @@
+import { lazy, Suspense } from 'react';
+const Roles = lazy(() =>
+  import('../features/master/Roles').then((module) => ({
+    default: module.Roles,
+  })),
+);
 import {
   BrowserRouter,
   Navigate,
@@ -8,10 +14,19 @@ import {
 import { ProgressSpinner } from 'primereact/progressspinner';
 import { useAuth } from '../contexts/AuthContext';
 import { Login } from '../features/auth/Login';
-import { Dashboard } from '../features/dashboard/Dashboard';
+const Priorities = lazy(() =>
+  import('../features/priorities/Priorities').then((module) => ({
+    default: module.Priorities,
+  })),
+);
+const Dashboard = lazy(() =>
+  import('../features/dashboard/Dashboard').then((module) => ({
+    default: module.Dashboard,
+  })),
+);
 import { Placeholder, StatusPage } from '../features/Placeholder';
 import { AppLayout } from '../layouts/AppLayout';
-import { menus } from './menu';
+import { menus, canAccess, firstMenuPath } from './menu';
 import { Divisions } from '../features/master/Divisions';
 import { TransactionTypes } from '../features/master/TransactionTypes';
 import { RatingCriteria } from '../features/master/RatingCriteria';
@@ -32,23 +47,33 @@ function Guard() {
 }
 function RolePage({ menu }) {
   const { user } = useAuth();
-  return menu.roles.includes(user.role) ? (
+  return canAccess(user, menu) ? (
     menu.path === '/dashboard' ? (
-      <Dashboard />
+      <Suspense fallback={<p role="status">Memuat dashboard...</p>}>
+        <Dashboard />
+      </Suspense>
     ) : menu.path === '/pengajuan-saya' ? (
-      <Requests key="mine" />
-    ) : menu.path === '/monitoring-pengajuan' ? (
-      <Requests key="all" monitoring />
+      <Requests />
+    ) : menu.path === '/prioritas-pengajuan' ? (
+      <Suspense fallback={<p role="status">Memuat prioritas...</p>}>
+        <Priorities />
+      </Suspense>
     ) : menu.path === '/approval-koreksi' ? (
       <Approvals />
     ) : menu.path === '/master/divisi-bagian' ? (
       <Divisions />
     ) : menu.path === '/master/jenis-transaksi' ? (
       <TransactionTypes />
+    ) : menu.path === '/master/kondisi-penilaian' ? (
+      <RatingCriteria key="conditions" conditionsOnly />
     ) : menu.path === '/pengaturan/rating-kriteria' ? (
-      <RatingCriteria />
+      <RatingCriteria key="all-ratings" />
     ) : menu.path === '/kriteria-bobot' ? (
       <WeightModels />
+    ) : menu.path === '/administrator/hak-akses' ? (
+      <Suspense fallback={<p role="status">Memuat hak akses...</p>}>
+        <Roles />
+      </Suspense>
     ) : menu.path === '/master/pengguna' ? (
       <Users />
     ) : (
@@ -57,6 +82,10 @@ function RolePage({ menu }) {
   ) : (
     <Navigate to="/akses-ditolak" replace />
   );
+}
+function HomeRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={firstMenuPath(user)} replace />;
 }
 export function App() {
   const { loading } = useAuth();
@@ -75,10 +104,14 @@ export function App() {
         />
         <Route element={<Guard />}>
           <Route element={<AppLayout />}>
-            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route index element={<HomeRedirect />} />
             <Route
               path="/master/unit"
               element={<Navigate to="/master/divisi-bagian" replace />}
+            />
+            <Route
+              path="/monitoring-pengajuan"
+              element={<Navigate to="/pengajuan-saya" replace />}
             />
             {menus.map((menu) => (
               <Route

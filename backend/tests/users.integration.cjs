@@ -72,7 +72,7 @@ test('MariaDB HTTP: tambah/ubah pengguna, hak akses, status, reset password dan 
     assert.ok(
       options.body.data.roles
         .find((r) => r.code === 'ADMINISTRATOR')
-        .menus.includes('Pengguna & Hak Akses'),
+        .menus.includes('Pengguna'),
     );
     const self = (await call('get', '/' + actorId)).body.data;
     for (const change of [{ active: false }, { roleCode: 'KEUANGAN' }])
@@ -141,7 +141,7 @@ test('MariaDB HTTP: tambah/ubah pengguna, hak akses, status, reset password dan 
       { sort: 'passwordHash' },
       { active: 'yes' },
       { pageSize: 101 },
-      { roleCode: 'SUPERADMIN' },
+      { roleCode: 'invalid role' },
       { userId: actorId },
     ])
       assert.equal((await call('get').query(query)).status, 422);

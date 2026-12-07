@@ -48,10 +48,10 @@ it('memerlukan alasan dan hanya menerima field fakta pemeriksaan', () => {
         action,
         revision: 1,
         note: 'Alasan',
-        impact: 'Dampak',
-        substitute: 'Pengganti',
+        impactRuleId: '12345678-1234-4234-8234-123456789014',
+        substituteRuleId: '12345678-1234-4234-8234-123456789015',
       }).success,
-    ).toBe(true);
+    ).toBe(!['APPROVE', 'REJECT'].includes(action));
   }
   expect(
     review.safeParse({
@@ -61,4 +61,9 @@ it('memerlukan alasan dan hanya menerima field fakta pemeriksaan', () => {
       amount: '1000',
     }).success,
   ).toBe(false);
+});
+
+it('penolakan dan persetujuan menunggu tahap checker selesai', () => {
+  expect(() => reviewTransition('UNDER_REVIEW', 'REJECT', false)).toThrow();
+  expect(reviewTransition('VERIFIED', 'REJECT', false)).toBe('REJECTED');
 });

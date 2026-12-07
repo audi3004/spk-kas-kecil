@@ -1,24 +1,24 @@
 # Profil metode Fuzzy AHP PRIKAS
 
-Profil `buckley-tfn-centroid-v1` ditetapkan sebelum mesin hitung diimplementasikan. Cakupan: pembobotan kriteria melalui satu kuesioner Administrator, bukan perhitungan peringkat/persetujuan pengajuan. Belum ada dokumen metodologi skripsi lain yang diberikan; jangan mengklaim profil ini identik dengan formula/tabel dalam skripsi. Perubahan metodologi harus membuat profil/versi baru.
+Profil `buckley-tfn-centroid-v2` memakai tabel TFN yang diberikan pemilik proyek pada 3 Desember 2026. Cakupan: pembobotan kriteria melalui satu kuesioner Administrator, bukan perhitungan peringkat/persetujuan pengajuan. Belum ada dokumen metodologi skripsi lain yang diberikan; jangan mengklaim profil ini identik dengan formula/tabel dalam skripsi. Perubahan metodologi harus membuat profil/versi baru.
 
 ## Skala proyek
 
 Saaty crisp integer 1-9. Jawaban menentukan kriteria kiri/kanan yang lebih penting, atau sama penting. Sama penting adalah 1. Nilai perbandingan balik dibuat sistem. Lima kriteria menghasilkan 10 pasangan; subset 2-5 kriteria menghasilkan n(n-1)/2 pasangan.
 
-| Crisp | TFN (l,m,u) |
-| ----- | ----------- |
-| 1     | (1,1,1)     |
-| 2     | (1,2,3)     |
-| 3     | (2,3,4)     |
-| 4     | (3,4,5)     |
-| 5     | (4,5,6)     |
-| 6     | (5,6,7)     |
-| 7     | (6,7,8)     |
-| 8     | (7,8,9)     |
-| 9     | (8,9,9)     |
+| Skala modal | Makna perbandingan                    | TFN (l,m,u) |
+| ----------- | ------------------------------------- | ----------- |
+| 1           | Sama penting                          | (1,1,1)     |
+| 2           | Antara sama dan sedikit lebih penting | (1,2,4)     |
+| 3           | Sedikit lebih penting                 | (1,3,5)     |
+| 4           | Nilai antara skala 3 dan 5            | (2,4,6)     |
+| 5           | Lebih penting secara kuat             | (3,5,7)     |
+| 6           | Nilai antara skala 5 dan 7            | (4,6,8)     |
+| 7           | Sangat lebih penting                  | (5,7,9)     |
+| 8           | Nilai antara skala 7 dan 9            | (6,8,10)    |
+| 9           | Memiliki kepentingan ekstrem          | (7,9,11)    |
 
-Ini skala TFN operasional PRIKAS (?1 dibatasi 1-9, dengan identitas 1 yang tepat), bukan satu-satunya skala fuzzy atau tabel yang diklaim wajib dari Buckley. Kebalikan TFN `(l,m,u)` adalah `(1/u,1/m,1/l)`; diagonal `(1,1,1)`. Untuk sama penting digunakan identitas, sehingga pilihan arah tidak menimbulkan bias saat nilainya 1.
+Tabel ditetapkan pemilik proyek pada 3 Desember 2026. Batas atas TFN skala 8 dan 9 adalah 10 dan 11; intensitas kuesioner tetap 1-9. Kebalikan TFN `(l,m,u)` adalah `(1/u,1/m,1/l)`; diagonal `(1,1,1)`.
 
 ## Konsistensi crisp
 
@@ -40,16 +40,24 @@ Hasil menyimpan matriks crisp/TFN, eigenvector dan konsistensi, geometric means,
 
 ## Siklus model
 
-DRAFT boleh diubah dan menyimpan jawaban parsial. Hitung memerlukan semua pasangan. Hasil tidak konsisten tetap dapat dilihat untuk perbaikan, tetapi tidak dapat diaktifkan. Maksimal satu model ACTIVE. Aktivasi/nonaktivasi dan alokasi nomor versi memakai lock row singleton; revisi model mencegah lost update. Model yang pernah aktif immutable meskipun kemudian INACTIVE; gunakan clone ke draft baru. Model inactive yang valid dapat diaktifkan kembali. Saat tidak ada model aktif, endpoint active mengembalikan null. Tidak ada model/bobot aktif otomatis. Contoh jawaban simulasi dapat di-seed sebagai Draft sesuai izin pemilik proyek, dan dapat diganti sebelum aktivasi.
+DRAFT boleh diubah dan menyimpan jawaban parsial. Hitung memerlukan semua pasangan. Hasil tidak konsisten tetap dapat dilihat untuk perbaikan, tetapi tidak dapat diaktifkan. Maksimal satu model ACTIVE. Aktivasi/nonaktivasi dan alokasi nomor versi memakai lock row singleton; revisi model mencegah lost update. Model yang pernah aktif immutable meskipun kemudian INACTIVE; gunakan clone ke draft baru. Model inactive dengan profil metode terbaru dan hasil valid dapat diaktifkan kembali. Saat tidak ada model aktif, endpoint active mengembalikan null. Tidak ada model/bobot aktif otomatis. Contoh jawaban simulasi dapat di-seed sebagai Draft sesuai izin pemilik proyek, dan dapat diganti sebelum aktivasi.
 
 Pemilihan/nonaktif kriteria berlaku per model; kriteria yang tidak disertakan tidak memiliki bobot pada model itu. Hal ini tidak menghapus master/rating atau mengubah hasil model lama. Snapshot rating dan data pengajuan pada hasil peringkat akan ditambahkan saat fitur penilaian dibuat; fitur ini baru menyimpan snapshot model pembobotan.
 
 ## Pembanding manual dua kriteria
 
-Untuk C1 lebih penting dari C2 dengan nilai 3: TFN maju (2,3,4), balik (1/4,1/3,1/2). Geometric means adalah (sqrt(2),sqrt(3),2) dan (1/2,1/sqrt(3),1/sqrt(2)). Bobot fuzzy C1 kira-kira (0.522407749927483,0.75,1.044815499854966), centroid 0.772407749927483. Setelah centroid kedua baris dinormalisasi, bobot C1 0.742385591585842 dan C2 0.257614408414158; CR=0. Fuzzy upper bound dapat melebihi 1 pada aritmetika interval; yang menjadi bobot akhir adalah hasil normalisasi centroid. Angka ini pembanding pengujian, bukan jawaban/default bobot aplikasi.
+Untuk C1 lebih penting dari C2 dengan nilai 3: TFN maju (1,3,5), balik (1/5,1/3,1). Geometric means adalah (1,sqrt(3),sqrt(5)) dan (1/sqrt(5),1/sqrt(3),1). Bobot fuzzy C1 (0.309016994374947,0.75,1.545084971874737), centroid 0.868033988749895. Bobot akhir C1 0.707005944193630, C2 0.292994055806370; CR=0. Ini pembanding pengujian, bukan jawaban responden.
 
 ## Contoh awal yang dapat disesuaikan
 
 Kriteria default C1-C5 bersumber dari brief. Jawaban default tidak tersedia di brief sehingga pemilik proyek mengizinkan contoh yang dinilai sesuai. Contoh menempatkan C2/C3 di atas C1/C5, dan C4 terendah, melalui rasio relatif [2,4,4,1,2]. Sepuluh perbandingan memakai intensitas 1/2/4 atau kebalikannya sehingga matriks crisp konsisten. Hasil Fuzzy AHP tetap dihitung dengan profil di atas; ini bukan persentase manual atau hasil responden ahli. Model default berstatus Draft dan tidak mengubah model aktif. Penyesuaian/aktivasi tetap dilakukan Administrator.
 
 Draft yang belum pernah aktif boleh dihapus setelah konfirmasi. Model yang pernah aktif tetap immutable dan tidak dapat dihapus. Parent draft yang masih dirujuk model turunan dilindungi FK RESTRICT agar provenance model tidak menggantung.
+
+## Tahap agregasi rating pengajuan
+
+Modul Prioritas Pengajuan sekarang menyimpan snapshot model di atas bersama rating/fakta terverifikasi dan tanggal acuan. Pembobotan tetap Buckley; pemeringkatan adalah agregasi bobot x (rating/5), bukan rumus fuzzy tambahan. Kontrak dan pembanding manual tersedia pada [API Prioritas](api-priorities.md). Contoh model awal tetap Draft dan tidak diaktifkan otomatis oleh fitur ini.
+
+## Perubahan profil v2
+
+Migration memindahkan hanya Draft yang belum pernah aktif ke v2, mempertahankan jawaban, menghapus cache hasil dan menaikkan revisi. Model yang pernah aktif serta snapshot peringkat tetap utuh. Model v1 harus disalin melalui Versi Draft Baru, dihitung ulang, lalu diaktifkan secara eksplisit.

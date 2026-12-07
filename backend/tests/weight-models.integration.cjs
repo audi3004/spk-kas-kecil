@@ -340,6 +340,66 @@ test('MariaDB HTTP: kuesioner, hitung, immutable, versi, aktivasi dan otorisasi 
         .status,
       204,
     );
+    // Model historis mempertahankan TFN v1; clone memakai v2 dengan jawaban sama.
+    const legacyFixture = require('./fixtures/fuzzy-ahp-v1-example.json');
+    const legacyCreated = await call('post').send({
+      name: 'Legacy TFN fixture',
+      criteriaCodes: legacyFixture.criteriaCodes,
+    });
+    assert.equal(legacyCreated.status, 201);
+    const legacy = legacyCreated.body.data;
+    const { WeightModel } = require('../src/models');
+    await WeightModel.update(
+      {
+        methodVersion: legacyFixture.result.method.id,
+        answers: legacyFixture.answers,
+        result: legacyFixture.result,
+        status: 'INACTIVE',
+        publishedAt: new Date(),
+      },
+      { where: { id: legacy.id }, transaction: outer },
+    );
+    const archived = (await call('get', '/' + legacy.id)).body.data;
+    assert.deepEqual(archived.result, legacyFixture.result);
+    assert.equal(
+      (
+        await call('post', '/' + legacy.id + '/activate').send({
+          revision: archived.revision,
+        })
+      ).status,
+      409,
+    );
+    const clonedResponse = await call('post', '/' + legacy.id + '/clone').send(
+      {},
+    );
+    assert.equal(clonedResponse.status, 201);
+    const cloned = clonedResponse.body.data;
+    assert.equal(cloned.methodVersion, 'buckley-tfn-centroid-v2');
+    assert.deepEqual(cloned.answers, legacyFixture.answers);
+    assert.equal(cloned.result, null);
+    const calculatedResponse = await call(
+      'post',
+      '/' + cloned.id + '/calculate',
+    ).send({ revision: cloned.revision });
+    assert.equal(calculatedResponse.status, 200);
+    const calculated = calculatedResponse.body.data;
+    assert.deepEqual(calculated.result.fuzzyMatrix[0][1], [1, 3, 5]);
+    assert.deepEqual(
+      calculated.result.crispMatrix,
+      archived.result.crispMatrix,
+    );
+    assert.equal(
+      calculated.result.consistency.cr,
+      archived.result.consistency.cr,
+    );
+    assert.notEqual(
+      calculated.result.weights[0].weight,
+      archived.result.weights[0].weight,
+    );
+    assert.deepEqual(
+      (await call('get', '/' + legacy.id)).body.data.result,
+      legacyFixture.result,
+    );
     assert.equal((await call('get').query({ sort: 'result' })).status, 422);
     assert.equal((await call('get', '/' + randomUUID())).status, 404);
   } finally {

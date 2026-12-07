@@ -53,7 +53,7 @@ function createWeightModelService(repo) {
       throw new AppError(
         409,
         'METHOD_VERSION_UNSUPPORTED',
-        'Profil metode model ini memerlukan dukungan versi yang sesuai.',
+        'Skala TFN model ini sudah lama. Buat versi draft baru, hitung ulang, lalu aktifkan untuk memakai skala terbaru.',
       );
   };
   const run =

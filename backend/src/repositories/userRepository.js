@@ -11,6 +11,7 @@ const attributes = [
   'updatedAt',
 ];
 module.exports = {
+  roles: () => Role.findAll({ order: [['name', 'ASC']] }),
   transaction: (callback) => db.transaction(callback),
   lockAdminRole: (transaction) =>
     Role.findByPk('ADMINISTRATOR', {

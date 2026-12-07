@@ -1,3 +1,10 @@
+const {
+  hasMenu,
+  canReadAll,
+  canCreate,
+  canCheck,
+  canApprove,
+} = require('../config/permissions');
 const { randomUUID } = require('node:crypto');
 const { AppError } = require('../utils/errors');
 const { reviewTransition } = require('../domain/requestWorkflow');
@@ -10,6 +17,10 @@ const factKeys = [
   'activity',
   'impact',
   'substitute',
+  'impactRuleId',
+  'substituteRuleId',
+  'impactSelection',
+  'substituteSelection',
 ];
 const snapshot = (row) =>
   Object.fromEntries(factKeys.map((key) => [key, row[key]]));
@@ -18,7 +29,7 @@ function createRequestService(repo) {
     throw new AppError(status, code, message);
   };
   const writer = (user) => {
-    if (!['PEMOHON', 'ADMINISTRATOR'].includes(user.role))
+    if (!canCreate(user))
       fail(
         403,
         'FORBIDDEN',
@@ -26,7 +37,7 @@ function createRequestService(repo) {
       );
   };
   const reviewer = (user) => {
-    if (!['KEUANGAN', 'ADMINISTRATOR'].includes(user.role))
+    if (!hasMenu(user, 'approvals'))
       fail(
         403,
         'FORBIDDEN',
@@ -43,7 +54,7 @@ function createRequestService(repo) {
   };
   async function get(id, user, transaction, own = false) {
     const row = await repo.find(id, transaction);
-    if (!row || (row.userId !== user.id && (own || user.role === 'PEMOHON')))
+    if (!row || (row.userId !== user.id && (own || !canReadAll(user))))
       fail(404, 'REQUEST_NOT_FOUND', 'Permohonan tidak ditemukan.');
     return row;
   }
@@ -58,6 +69,28 @@ function createRequestService(repo) {
         'INVALID_TRANSACTION_TYPE',
         'Jenis transaksi harus sesuai divisi/bagian.',
       );
+  }
+  async function selections(data, transaction) {
+    const impact = await repo.condition('C3', data.impactRuleId, transaction);
+    const substitute = await repo.condition(
+      'C5',
+      data.substituteRuleId,
+      transaction,
+    );
+    if (!impact || !substitute)
+      fail(
+        422,
+        'INVALID_CONDITION',
+        'Pilih dampak dan kondisi pengganti yang masih aktif pada master. Muat ulang pilihan.',
+      );
+    return {
+      impactRuleId: impact.id,
+      substituteRuleId: substitute.id,
+      impactSelection: impact,
+      substituteSelection: substitute,
+      impact: impact.label,
+      substitute: substitute.label,
+    };
   }
   async function event(
     row,
@@ -80,7 +113,11 @@ function createRequestService(repo) {
         toStatus: row.status,
         revision: row.revision,
         note,
-        snapshot: { ...snapshot(row), ...(before ? { before } : {}) },
+        snapshot: {
+          ...snapshot(row),
+          performedAs: user.approvalStage || null,
+          ...(before ? { before } : {}),
+        },
         createdAt: new Date(),
       },
       transaction,
@@ -108,9 +145,11 @@ function createRequestService(repo) {
         fromStatus = row.status;
       if (action === 'submit') {
         await master(row, transaction);
+        const selected = await selections(row, transaction);
         await repo.update(
           row,
           {
+            ...selected,
             status: 'SUBMITTED',
             submittedAt: new Date(),
             revision: row.revision + 1,
@@ -130,9 +169,10 @@ function createRequestService(repo) {
       }
       await master(data, transaction);
       const { revision: oldRevision, ...fields } = data;
+      const selected = await selections(fields, transaction);
       await repo.update(
         row,
-        { ...fields, revision: oldRevision + 1 },
+        { ...fields, ...selected, revision: oldRevision + 1 },
         transaction,
       );
       if (fromStatus === 'RETURNED')
@@ -149,10 +189,15 @@ function createRequestService(repo) {
     });
   }
   return {
-    options: () => repo.options(),
+    options: async () => ({
+      ...(await repo.options()),
+      ...(await repo.conditionChoices()),
+    }),
     get: (id, user) => get(id, user),
     async list(q, user) {
-      if (q.scope === 'all' || q.view === 'approval') reviewer(user);
+      if (q.scope === 'all' && !canReadAll(user))
+        fail(403, 'FORBIDDEN', 'Anda hanya dapat membaca permohonan sendiri.');
+      if (q.view === 'approval') reviewer(user);
       if (q.view === 'approval' && q.status === 'DRAFT')
         fail(422, 'INVALID_STATUS', 'Draf belum masuk antrean approval.');
       const { rows, count } = await repo.list({
@@ -173,9 +218,11 @@ function createRequestService(repo) {
       writer(user);
       return repo.transaction(async (transaction) => {
         await master(data, transaction);
+        const selected = await selections(data, transaction);
         return repo.create(
           {
             ...data,
+            ...selected,
             id: randomUUID(),
             userId: user.id,
             status: 'DRAFT',
@@ -190,17 +237,85 @@ function createRequestService(repo) {
     remove: (id, data, user) => mutate(id, data, user, 'remove'),
     async review(id, data, user) {
       reviewer(user);
+      const decision = ['APPROVE', 'REJECT'].includes(data.action);
+      if (decision ? !canApprove(user) : !canCheck(user))
+        fail(
+          403,
+          'STAGE_FORBIDDEN',
+          decision
+            ? 'Keputusan hanya dapat dilakukan Approver.'
+            : 'Pemeriksaan dan koreksi hanya dapat dilakukan Checker.',
+        );
+      if (
+        decision &&
+        (data.impactRuleId !== undefined || data.substituteRuleId !== undefined)
+      )
+        fail(
+          422,
+          'DECISION_READ_ONLY',
+          'Approver tidak dapat mengubah kriteria.',
+        );
       return repo.transaction(async (transaction) => {
         const row = await get(id, user, transaction);
         revision(row, data.revision);
-        const changes = {
-          ...(data.impact !== undefined ? { impact: data.impact } : {}),
-          ...(data.substitute !== undefined
-            ? { substitute: data.substitute }
-            : {}),
-        };
+        if (decision) {
+          if (row.status !== 'VERIFIED')
+            fail(
+              409,
+              'CHECK_REQUIRED',
+              'Permohonan harus diverifikasi Checker sebelum keputusan.',
+            );
+          const checker = await repo.lastVerifier(row.id, transaction);
+          if (!checker || checker.snapshot?.performedAs !== 'CHECKER')
+            fail(
+              409,
+              'CHECK_REQUIRED',
+              'Belum ada riwayat verifikasi. Minta Checker memverifikasi kembali.',
+            );
+          if (checker.actorId === user.id)
+            fail(
+              409,
+              'SELF_APPROVAL_PROTECTED',
+              'Checker dan Approver harus pengguna yang berbeda.',
+            );
+        }
+        let changes = {};
+        const hasSelections =
+          data.impactRuleId !== undefined ||
+          data.substituteRuleId !== undefined;
+        if (decision) {
+          if (
+            hasSelections &&
+            ((data.impactRuleId !== undefined &&
+              data.impactRuleId !== row.impactRuleId) ||
+              (data.substituteRuleId !== undefined &&
+                data.substituteRuleId !== row.substituteRuleId))
+          )
+            fail(
+              409,
+              'REVERIFY_REQUIRED',
+              'Simpan pilihan dan verifikasi kembali sebelum menyetujui.',
+            );
+          if (!row.impactSelection || !row.substituteSelection)
+            fail(
+              409,
+              'REVERIFY_REQUIRED',
+              'Lengkapi pilihan kondisi dan verifikasi kembali sebelum menyetujui.',
+            );
+        } else if (
+          hasSelections ||
+          ['VERIFY', 'UPDATE_REVIEW'].includes(data.action)
+        ) {
+          changes = await selections(
+            {
+              impactRuleId: data.impactRuleId || row.impactRuleId,
+              substituteRuleId: data.substituteRuleId || row.substituteRuleId,
+            },
+            transaction,
+          );
+        }
         const changed = Object.entries(changes).some(
-          ([key, value]) => row[key] !== value,
+          ([key, value]) => JSON.stringify(row[key]) !== JSON.stringify(value),
         );
         const status = reviewTransition(row.status, data.action, changed),
           fromStatus = row.status,

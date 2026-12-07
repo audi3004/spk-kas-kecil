@@ -139,3 +139,41 @@ Antrean Approval & Koreksi, pencarian, pagination/sort, detail kebutuhan dan kom
 Administrator dan Keuangan kini dapat memverifikasi, mengubah dampak/kondisi pengganti, mengembalikan untuk koreksi, menyetujui atau menolak. Pemohon dapat memperbaiki RETURNED dan mengajukan ulang; catatan koreksi tampil di detail dan form perbaikan. Semua status tampil konsisten pada Permohonan/Monitoring/Approval. Formulir pemeriksaan memiliki catatan wajib, konfirmasi tindakan, proteksi konflik, dan verifikasi ulang setelah fakta valid berubah. Audit menyimpan aktor, waktu, revisi serta snapshot fakta sebelum/sesudah; penulisan audit gagal me-rollback mutasi.
 
 Tidak ada migration tambahan untuk status karena STRING(16) mencukupi; tabel audit sudah diterapkan pada tahap persiapan. Tidak ada seed keputusan atau data uji permanen. 56 tes unit/API dan 8 integrasi MariaDB lulus, termasuk approval Administrator/Keuangan, perubahan fakta, koreksi/pengajuan ulang, pembatasan field, konflik keputusan dan rollback audit. Lint dan build lulus; pemeriksaan visual browser belum dilakukan. Rating/peringkat pengajuan dan pencairan tetap belum termasuk.
+
+## Master dan dropdown kondisi - 17 November 2026
+
+Menu Master Dampak & Pengganti menyediakan konfigurasi C3/C5 yang sama dengan Aturan Rating Kriteria, termasuk nama, keterangan, rating, tambah/hapus dan status aktif. Permohonan serta Approval memakai dropdown pilihan aktif; pemeriksa dapat mengubah pilihan, dengan aturan verifikasi ulang dan riwayat tetap berlaku. Rating snapshot ditampilkan pada detail Monitoring/Approval dan audit. Migration request-condition-choices telah diterapkan tanpa mengubah teks/keputusan lama. Tidak ada paket baru atau seed master ganda.
+
+Pengujian: 56 tes unit/API dan 9 integrasi MariaDB lulus. Integrasi baru memeriksa kategori salah/nonaktif, pemalsuan rating/snapshot, perubahan/penghapusan master tanpa mengubah historis, dan pemrosesan data lama. Suite database memakai file concurrency 1 untuk mengisolasi penggunaan master bersama. Lint/build lulus; pemeriksaan visual browser belum dilakukan. Dokumentasi README, kontrak API, arsitektur dan keputusan diperbarui.
+
+## Daftar Permohonan terpadu - 21 November 2026
+
+Monitoring Pengajuan dihapus dari menu, akses cepat dan metadata role. Fungsi pemantauan digabung di Permohonan: Administrator/Keuangan melihat seluruh pemohon, Pemohon melihat miliknya. Administrator dapat membuat dan memutasi record sendiri; aksi record pengguna lain tetap tidak tersedia dan ditolak API. Route monitoring lama dialihkan ke Permohonan. Tidak ada migration atau perubahan workflow approval.
+
+## Perbaikan pemulihan sesi dan redirect menu
+
+Fungsi canAccess/firstMenuPath kini aman ketika profil masih null saat refresh atau sesudah logout. Redirect halaman awal dipindahkan ke komponen HomeRedirect di bawah Guard sehingga baru dihitung setelah sesi selesai dipulihkan. Tanpa pengguna menuju login; pengguna tanpa izin tetap menuju akses ditolak. Pengujian regresi mencakup profil null/undefined, izin yang belum tersedia, logout, dan role khusus tanpa menu dashboard.
+
+## Approval Checker/Approver
+
+Tahap CHECKER/APPROVER/NONE dapat dipilih pada Master Hak Akses dan terlihat saat penetapan pengguna. Checker saja dapat koreksi dan verifikasi; Approver membaca kriteria dan mengambil keputusan pada VERIFIED. API menolak payload perubahan kriteria dari Approver dan menolak keputusan dari Checker. Audit tahap dan aktor berbeda dilindungi transaksi/revisi. Migration checker-approver diterapkan dengan pencabutan sesi role berizin approval, tanpa mengubah data/keputusan historis.
+
+Verifikasi mencakup penolakan lintas tahap, payload keputusan read-only, checker/approver berbeda, koreksi ulang, konflik dua keputusan dan rollback audit. Dokumentasi alur dan hak akses diperbarui. Pemeriksaan visual belum dilakukan.
+
+## Dashboard informatif
+
+Dashboard nyata tersedia melalui GET /dashboard dengan scope sesi, agregat status/nominal, antrean sesuai Checker/Approver/pemohon, deadline, tren enam bulan dan ringkasan per bagian. Kesiapan model/aturan, pengguna dan role mengikuti izin masing-masing. Tautan dashboard membuka filter/detail Permohonan atau Approval, tanpa melewati otorisasi. Tampilan responsif memiliki loading/error/empty state dan timestamp pembaruan. Dashboard dimuat sebagai chunk terpisah.
+
+Pengujian mencakup nominal besar presisi, tanggal Jakarta, batas 7 hari dan bulan UTC, scope/kebocoran data, antrean pemohon pada scope ALL, serta indikator konfigurasi berizin. Tidak ada migration/seed/dependensi tambahan, perhitungan prioritas palsu, saldo kas atau pencairan. Pemeriksaan visual browser belum dilakukan.
+
+## Prioritas Pengajuan
+
+Halaman Keuangan menyediakan filter bagian/jenis/tanggal kebutuhan/pencarian, acuan bersama, kebijakan tanggal lewat, perhitungan backend, skor/rank, rincian bobot-rating-kontribusi, kandidat excluded dengan alasan, dan riwayat immutable. Hanya VERIFIED dengan bukti Checker terbaru yang layak diperingkat. Bobot dihitung dari model aktif melalui mesin Fuzzy AHP yang sudah ada; skor merupakan agregasi rating/5. Snapshot mencakup model, aturan, data dan filter. Migration priority-batches telah diterapkan; tidak ada dependensi atau seed bisnis baru. Model aktif pengguna tidak diubah oleh implementasi atau pengujian.
+
+Pengujian meliputi perhitungan manual 84%/52%, seri 1/1/3, batas nominal/hari, kebijakan tanggal lewat, filter, otorisasi, konfigurasi belum siap dan histori tetap setelah data berubah. Fixture integrasi memakai transaksi rollback. Pemeriksaan visual browser belum dilakukan.
+
+## 3 Desember 2026 - TFN sesuai tabel proyek
+
+- Profil Buckley v2 memakai sembilan TFN persis dari pemilik proyek, termasuk upper 10/11; reciprocal tetap (1/u,1/m,1/l).
+- Migration hanya meningkatkan Draft yang belum pernah aktif, mempertahankan jawaban dan menghapus cache hasil; model historis dan snapshot peringkat tetap utuh.
+- Referensi skala frontend mengikuti profil hasil model, dan model historis perlu disalin sebelum menggunakan skala terbaru. Dokumentasi langkah kode dan contoh numerik diperbarui.

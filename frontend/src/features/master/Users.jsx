@@ -299,7 +299,7 @@ export function Users() {
       <div className="page-heading">
         <div>
           <span className="eyebrow muted">ADMINISTRASI</span>
-          <h1>Pengguna &amp; Hak Akses</h1>
+          <h1>Pengguna</h1>
           <p className="muted">
             Kelola akun, role, dan status akses pengguna PRIKAS.
           </p>
@@ -565,6 +565,16 @@ export function Users() {
             <div className="user-role-summary">
               <strong>Hak akses {role.name}</strong>
               <p className="muted text-sm">{role.description}</p>
+              {role.menuKeys?.includes('approvals') && (
+                <p className="muted text-sm">
+                  Tahap approval:{' '}
+                  {{
+                    CHECKER: 'Checker (periksa dan koreksi)',
+                    APPROVER: 'Approver (keputusan saja)',
+                    NONE: 'Hanya melihat',
+                  }[role.approvalStage] || 'Hanya melihat'}
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 {role.menus.map((menu) => (
                   <Tag key={menu} value={menu} severity="info" />

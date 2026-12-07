@@ -9,7 +9,7 @@
     "migrate:undo": "sequelize-cli db:migrate:undo",
     "seed": "sequelize-cli db:seed:all",
     "test": "vitest run",
-    "test:db": "node --test tests/*.integration.cjs",
+    "test:db": "node --test --test-concurrency=1 tests/*.integration.cjs",
     "seed:divisions": "node scripts/seed-divisions.cjs",
     "seed:transaction-types": "node scripts/seed-transaction-types.cjs",
     "seed:rating-criteria": "node scripts/seed-rating-criteria.cjs",

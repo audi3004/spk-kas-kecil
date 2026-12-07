@@ -1,6 +1,6 @@
 const { Router } = require('express');
 const s = require('../validators/request');
-const { authorize } = require('../middlewares/auth');
+const { requireMenu } = require('../middlewares/auth');
 const { AppError } = require('../utils/errors');
 module.exports = (service) => {
   const r = Router(),
@@ -26,7 +26,7 @@ module.exports = (service) => {
     req.body = schema.parse(req.body);
     next();
   };
-  const write = authorize('PEMOHON', 'ADMINISTRATOR');
+  const write = requireMenu('requests');
   r.get('/options', c.options);
   r.get(
     '/',
@@ -39,13 +39,7 @@ module.exports = (service) => {
   r.post('/', write, body(s.create), c.create);
   r.get('/:id', id, c.get);
   r.put('/:id', write, id, body(s.update), c.update);
-  r.post(
-    '/:id/review',
-    authorize('KEUANGAN', 'ADMINISTRATOR'),
-    id,
-    body(s.review),
-    c.review,
-  );
+  r.post('/:id/review', requireMenu('approvals'), id, body(s.review), c.review);
   r.post('/:id/submit', write, id, body(s.revision), c.submit);
   r.delete('/:id', write, id, body(s.revision), c.remove);
   return r;

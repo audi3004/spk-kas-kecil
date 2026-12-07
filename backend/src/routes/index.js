@@ -1,6 +1,6 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
-const { authenticate, authorize } = require('../middlewares/auth');
+const { authenticate, authorize, requireMenu } = require('../middlewares/auth');
 const { createAuthController } = require('../controllers/authController');
 const schema = require('../validators/auth');
 const { AppError } = require('../utils/errors');
@@ -14,6 +14,9 @@ module.exports = function routes(
   weightModelService,
   userService,
   requestService,
+  roleService,
+  dashboardService,
+  priorityService,
 ) {
   const r = express.Router();
   const c = createAuthController(service, env);
@@ -74,19 +77,19 @@ module.exports = function routes(
   r.use(
     '/divisions',
     auth,
-    authorize('ADMINISTRATOR'),
+    requireMenu('divisions'),
     require('./divisionRoutes')(divisionService),
   );
   r.use(
     '/transaction-types',
     auth,
-    authorize('ADMINISTRATOR'),
+    requireMenu('transactionTypes'),
     require('./transactionTypeRoutes')(transactionTypeService),
   );
   r.get(
     '/importance-levels',
     auth,
-    authorize('ADMINISTRATOR'),
+    requireMenu('transactionTypes'),
     async (req, res) => {
       if (!transactionTypeService)
         throw new AppError(
@@ -100,21 +103,44 @@ module.exports = function routes(
   r.use(
     '/rating-criteria',
     auth,
-    authorize('ADMINISTRATOR'),
+    requireMenu('ratings', 'conditions'),
     require('./ratingCriterionRoutes')(ratingCriterionService),
   );
   r.use(
     '/weight-models',
     auth,
-    authorize('ADMINISTRATOR'),
+    requireMenu('weights'),
     require('./weightModelRoutes')(weightModelService),
   );
   r.use(
     '/users',
     auth,
-    authorize('ADMINISTRATOR'),
+    requireMenu('users'),
     require('./userRoutes')(userService),
   );
-  r.use('/requests', auth, require('./requestRoutes')(requestService));
+  r.use(
+    '/roles',
+    auth,
+    requireMenu('roles'),
+    require('./roleRoutes')(roleService),
+  );
+  r.use(
+    '/requests',
+    auth,
+    requireMenu('requests', 'approvals'),
+    require('./requestRoutes')(requestService),
+  );
+  r.use(
+    '/dashboard',
+    auth,
+    requireMenu('dashboard'),
+    require('./dashboardRoutes')(dashboardService),
+  );
+  r.use(
+    '/priorities',
+    auth,
+    requireMenu('priorities'),
+    require('./priorityRoutes')(priorityService),
+  );
   return r;
 };

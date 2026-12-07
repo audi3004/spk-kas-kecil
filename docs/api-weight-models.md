@@ -42,3 +42,7 @@ Options menyertakan `defaultPreset` (name, description, criteriaCodes dan answer
 DELETE `/api/v1/weight-models/:id` memerlukan body `{revision}`. Respon 204 jika berhasil; 404 jika hilang; 422 jika revision/body tidak valid; 409 MODEL_CHANGED untuk revisi usang; 409 DRAFT_DELETE_ONLY jika bukan draft atau pernah aktif; 409 MODEL_HAS_DERIVATIVES jika masih memiliki turunan. Semua pemeriksaan dan delete berada di transaksi dengan lock state lalu row model. Foreign key parent_id RESTRICT melindungi race clone/delete; konflik referensi dipetakan ke 409 MODEL_REFERENCE_CONFLICT. Nomor versi yang terhapus tidak dipakai ulang.
 
 Migration tambahan `202611130005-weight-parent-reference.cjs` melindungi parent_id. Seeder `202611130006-default-weight-model.cjs` hanya menambah model jika ID/nama contoh belum ada, mempertahankan model lama dan active_model_id. Rerun tidak mengubah data. Test integrasi mencakup draft leaf, revisi usang, draft yang dirujuk, hapus turunan dahulu, 404 sesudah hapus, penolakan published baik aktif/nonaktif, dan izin DELETE.
+
+### Skala TFN v2
+
+Jalankan `npm run migrate` untuk memperbarui Draft yang belum pernah aktif ke `buckley-tfn-centroid-v2` sesuai tabel proyek (3 Desember 2026). Jawaban tetap disimpan; hasil Draft harus dihitung ulang. Model yang pernah aktif dan snapshot prioritas tetap memakai hasil historisnya. Untuk memakai tabel baru pada model lama: Versi Draft Baru -> Hitung -> Aktifkan. Profil lama tidak dapat dipakai menghitung prioritas baru.

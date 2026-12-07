@@ -25,8 +25,8 @@ const fields = {
         d.toISOString().slice(0, 10) === v
       );
     }, 'Tanggal tidak valid.'),
-  impact: text(2000),
-  substitute: text(2000),
+  impactRuleId: z.uuid(),
+  substituteRuleId: z.uuid(),
 };
 module.exports = {
   create: z.object(fields).strict(),
@@ -44,17 +44,18 @@ module.exports = {
       .strict(),
     z
       .object({
-        action: z.enum([
-          'UPDATE_REVIEW',
-          'RETURN',
-          'VERIFY',
-          'APPROVE',
-          'REJECT',
-        ]),
+        action: z.enum(['UPDATE_REVIEW', 'RETURN', 'VERIFY']),
         revision: z.number().int().nonnegative(),
         note: text(2000),
-        impact: text(2000).optional(),
-        substitute: text(2000).optional(),
+        impactRuleId: z.uuid().optional(),
+        substituteRuleId: z.uuid().optional(),
+      })
+      .strict(),
+    z
+      .object({
+        action: z.enum(['APPROVE', 'REJECT']),
+        revision: z.number().int().nonnegative(),
+        note: text(2000),
       })
       .strict(),
   ]),

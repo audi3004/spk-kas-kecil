@@ -358,6 +358,9 @@ export function WeightModels() {
     });
   }
   const readOnly = !model?.editable;
+  const referenceMethod = model?.result?.method || options?.method;
+  const referenceScale = referenceMethod?.scale || options?.scale;
+  const legacyMethod = model && model.methodVersion !== options?.method?.id;
   const answered = questionRows.filter((pair) => {
     const a = draft.answers[pair.key];
     return a?.preferred && a.intensity;
@@ -523,7 +526,10 @@ export function WeightModels() {
                   icon="pi pi-check-circle"
                   onClick={() => transition('activate')}
                   disabled={
-                    !!busy || dirty || !model.result?.consistency.consistent
+                    !!busy ||
+                    dirty ||
+                    legacyMethod ||
+                    !model.result?.consistency.consistent
                   }
                 />
               )}
@@ -536,6 +542,12 @@ export function WeightModels() {
                 text="Model yang pernah aktif dikunci. Gunakan versi draft baru untuk mengubah jawaban atau kriteria."
               />
             </div>
+          )}
+          {legacyMethod && (
+            <Message
+              severity="warn"
+              text="Model ini memakai skala TFN lama. Buat versi draft baru, hitung ulang, lalu aktifkan untuk memakai tabel terbaru."
+            />
           )}
           <TabView activeIndex={tab} onTabChange={(e) => setTab(e.index)}>
             <TabPanel header="Kuesioner">
@@ -651,7 +663,7 @@ export function WeightModels() {
                             <Dropdown
                               inputId={'intensity-' + pair.key}
                               value={value.intensity || null}
-                              options={options.scale
+                              options={referenceScale
                                 .filter((s) =>
                                   value.preferred === 'EQUAL'
                                     ? s.value === 1
@@ -718,17 +730,18 @@ export function WeightModels() {
               )}
             </TabPanel>
             <TabPanel header="Metode & Skala">
-              <h3>{options.method.name}</h3>
+              <h3>{referenceMethod.name}</h3>
               <p className="muted">
-                Profil {options.method.id}. Konsistensi diperiksa pada matriks
+                Profil {referenceMethod.id}. Konsistensi diperiksa pada matriks
                 crisp; geometric mean fuzzy, centroid, lalu normalisasi
-                menghasilkan bobot akhir. Tabel TFN berikut adalah pilihan
-                implementasi PRIKAS dan perlu diselaraskan dengan metodologi
-                skripsi yang disepakati.
+                menghasilkan bobot akhir. Tabel TFN berikut tersimpan pada
+                profil model. Skala terbaru mengikuti tabel proyek yang
+                disepakati, dengan batas atas 10 pada skala 8 dan 11 pada skala
+                9.
               </p>
-              <DataTable value={options.scale} dataKey="value" scrollable>
-                <Column field="value" header="Nilai Crisp" />
-                <Column field="label" header="Makna" />
+              <DataTable value={referenceScale} dataKey="value" scrollable>
+                <Column field="value" header="Skala modal (m)" />
+                <Column field="label" header="Makna perbandingan" />
                 <Column
                   header="TFN (l,m,u)"
                   body={(row) => '(' + row.tfn.join(', ') + ')'}

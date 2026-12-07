@@ -28,13 +28,13 @@ it('contoh manual dua kriteria: nilai 3, geometric mean Buckley dan centroid', (
     ['C1', 'C2'],
     [{ left: 'C1', right: 'C2', preferred: 'LEFT', intensity: 3 }],
   );
-  expect(result.geometricMeans[0][0]).toBeCloseTo(Math.sqrt(2), 12);
-  expect(result.weights[0].fuzzy[0]).toBeCloseTo(0.522407749927483, 12);
+  expect(result.geometricMeans[0][0]).toBeCloseTo(1, 12);
+  expect(result.weights[0].fuzzy[0]).toBeCloseTo(0.3090169943749474, 12);
   expect(result.weights[0].fuzzy[1]).toBeCloseTo(0.75, 12);
-  expect(result.weights[0].fuzzy[2]).toBeCloseTo(1.0448154998549657, 12);
-  expect(result.weights[0].centroid).toBeCloseTo(0.772407749927483, 12);
-  expect(result.weights[0].weight).toBeCloseTo(0.7423855915858419, 12);
-  expect(result.weights[1].weight).toBeCloseTo(0.25761440841415806, 12);
+  expect(result.weights[0].fuzzy[2]).toBeCloseTo(1.5450849718747373, 12);
+  expect(result.weights[0].centroid).toBeCloseTo(0.8680339887498949, 12);
+  expect(result.weights[0].weight).toBeCloseTo(0.7070059441936298, 12);
+  expect(result.weights[1].weight).toBeCloseTo(0.29299405580637017, 12);
   expect(result.consistency.cr).toBe(0);
 });
 it('perbandingan balik crisp dan TFN resiprokal; arah RIGHT membalik prioritas', () => {
@@ -43,8 +43,8 @@ it('perbandingan balik crisp dan TFN resiprokal; arah RIGHT membalik prioritas',
     [{ left: 'C1', right: 'C2', preferred: 'RIGHT', intensity: 3 }],
   );
   expect(result.crispMatrix[0][1]).toBeCloseTo(1 / 3, 12);
-  expect(result.fuzzyMatrix[0][1]).toEqual([1 / 4, 1 / 3, 1 / 2]);
-  expect(result.weights[1].weight).toBeCloseTo(0.7423855915858419, 12);
+  expect(result.fuzzyMatrix[0][1]).toEqual([1 / 5, 1 / 3, 1]);
+  expect(result.weights[1].weight).toBeCloseTo(0.7070059441936298, 12);
   for (let k = 0; k < 3; k++)
     expect(
       result.fuzzyMatrix[0][1][k] * result.fuzzyMatrix[1][0][2 - k],
@@ -174,4 +174,41 @@ it('contoh awal memakai lima kriteria brief, 10 jawaban dan CR konsisten tanpa b
   expect(() =>
     calculate(['C1', 'C4'], defaultAnswers(['C1', 'C4'])),
   ).not.toThrow();
+});
+
+it('semua skala TFN mengikuti tabel proyek v2 tanpa membatasi upper ke 9', () => {
+  const expected = [
+    [1, 1, 1],
+    [1, 2, 4],
+    [1, 3, 5],
+    [2, 4, 6],
+    [3, 5, 7],
+    [4, 6, 8],
+    [5, 7, 9],
+    [6, 8, 10],
+    [7, 9, 11],
+  ];
+  for (let intensity = 1; intensity <= 9; intensity++) {
+    const result = calculate(
+      ['C1', 'C2'],
+      [
+        {
+          left: 'C1',
+          right: 'C2',
+          preferred: intensity === 1 ? 'EQUAL' : 'LEFT',
+          intensity,
+        },
+      ],
+    );
+    expect(result.method.id).toBe('buckley-tfn-centroid-v2');
+    expect(result.fuzzyMatrix[0][1]).toEqual(expected[intensity - 1]);
+    expect(result.fuzzyMatrix[1][0]).toEqual(
+      expected[intensity - 1]
+        .slice()
+        .reverse()
+        .map((v) => 1 / v),
+    );
+    expect(result.crispMatrix[0][1]).toBe(intensity);
+    expect(result.total).toBeCloseTo(1, 12);
+  }
 });

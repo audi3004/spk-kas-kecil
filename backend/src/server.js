@@ -19,6 +19,16 @@ const weightModelRepo = require('./repositories/weightModelRepository');
 const { createUserService } = require('./services/userService');
 const userRepo = require('./repositories/userRepository');
 const server = createApp({
+  priorityService: require('./services/priorityService').createPriorityService(
+    require('./repositories/priorityRepository'),
+  ),
+  dashboardService:
+    require('./services/dashboardService').createDashboardService(
+      require('./repositories/dashboardRepository'),
+    ),
+  roleService: require('./services/roleService').createRoleService(
+    require('./repositories/roleRepository'),
+  ),
   requestService: require('./services/requestService').createRequestService(
     require('./repositories/requestRepository'),
   ),

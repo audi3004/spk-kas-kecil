@@ -1,11 +1,13 @@
+import { useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
 import { money, date } from './requestFormat';
 import { RequestDetails } from './RequestDetails';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import { Button } from 'primereact/button';
 import { InputText } from 'primereact/inputtext';
-import { InputTextarea } from 'primereact/inputtextarea';
+import { ConditionFields } from './ConditionFields';
 import { Dropdown } from 'primereact/dropdown';
 import { Dialog } from 'primereact/dialog';
 import { RequestStatus, requestStatuses } from './RequestStatus';
@@ -20,18 +22,28 @@ const blank = {
   activity: '',
   amount: '',
   neededDate: '',
-  impact: '',
-  substitute: '',
+  impactRuleId: null,
+  substituteRuleId: null,
 };
 const statuses = requestStatuses;
-export function Requests({ monitoring = false }) {
+export function Requests() {
+  const [searchParams] = useSearchParams();
+  const requestedStatus = searchParams.get('status'),
+    detailId = searchParams.get('detail');
+  const { user } = useAuth();
+  const monitoring =
+    user.requestScope === 'ALL' || user.menuKeys?.includes('approvals');
+  const canCreate =
+    user.canCreateRequests === true && user.menuKeys?.includes('requests');
   const [query, setQuery] = useState({
     page: 1,
     pageSize: 10,
     sort: 'createdAt',
     direction: 'DESC',
     search: '',
-    status: undefined,
+    status: requestStatuses.some((s) => s.value === requestedStatus)
+      ? requestedStatus
+      : undefined,
   });
   const [search, setSearch] = useState(''),
     [rows, setRows] = useState([]),
@@ -79,7 +91,7 @@ export function Requests({ monitoring = false }) {
     return () => c.abort();
   }, [query, reload, monitoring]);
   useEffect(() => {
-    if (monitoring) return;
+    if (!canCreate) return;
     const c = new AbortController();
     setOptionsLoading(true);
     setOptionsError('');
@@ -95,7 +107,7 @@ export function Requests({ monitoring = false }) {
         if (!c.signal.aborted) setOptionsLoading(false);
       });
     return () => c.abort();
-  }, [monitoring, reload]);
+  }, [canCreate, reload]);
   async function open(row) {
     if (row?.id) {
       setSaving(true);
@@ -216,7 +228,7 @@ export function Requests({ monitoring = false }) {
       },
     });
   }
-  async function showDetail(row) {
+  const showDetail = useCallback(async (row) => {
     try {
       const { data } = await api.get('/requests/' + row.id);
       setDetail(data.data);
@@ -227,7 +239,16 @@ export function Requests({ monitoring = false }) {
         detail: errorMessage(e),
       });
     }
-  }
+  }, []);
+  useEffect(() => {
+    if (
+      detailId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        detailId,
+      )
+    )
+      showDetail({ id: detailId });
+  }, [detailId, showDetail]);
   const tag = (row) => <RequestStatus status={row.status} />;
   const field = (key, label, control, hint) => (
     <div className="request-field">
@@ -264,14 +285,14 @@ export function Requests({ monitoring = false }) {
       <div className="page-heading">
         <div>
           <span className="eyebrow muted">PENGAJUAN DANA KAS KECIL</span>
-          <h1>{monitoring ? 'Monitoring Pengajuan' : 'Permohonan'}</h1>
+          <h1>Permohonan</h1>
           <p className="muted">
             {monitoring
               ? 'Pantau permohonan seluruh pemohon. Buka detail untuk membaca kebutuhan.'
               : 'Catat kebutuhan Anda, simpan draf, lalu ajukan setelah data diperiksa.'}
           </p>
         </div>
-        {!monitoring && (
+        {canCreate && (
           <Button
             label="Tambah permohonan"
             icon="pi pi-plus"
@@ -284,7 +305,7 @@ export function Requests({ monitoring = false }) {
         <i className="pi pi-info-circle" />
         <p>
           {monitoring
-            ? 'Monitoring bersifat baca saja. Gunakan menu Approval & Koreksi untuk pemeriksaan dan keputusan.'
+            ? 'Daftar menampilkan permohonan seluruh pemohon. Perubahan data hanya untuk permohonan milik sendiri; pemeriksaan dan keputusan tersedia di Approval & Koreksi.'
             : 'Halaman ini menampilkan permohonan milik akun Anda. Data yang diajukan belum berarti disetujui atau dicairkan.'}
         </p>
       </div>
@@ -407,44 +428,46 @@ export function Requests({ monitoring = false }) {
                   tooltip="Detail"
                   onClick={() => showDetail(r)}
                 />
-                {!monitoring && ['DRAFT', 'RETURNED'].includes(r.status) && (
-                  <>
-                    <Button
-                      icon="pi pi-pencil"
-                      text
-                      rounded
-                      aria-label={'Edit ' + r.name}
-                      tooltip={
-                        r.status === 'RETURNED'
-                          ? 'Perbaiki permohonan'
-                          : 'Edit draf'
-                      }
-                      disabled={saving || optionsLoading || !!optionsError}
-                      onClick={() => open(r)}
-                    />
-                    <Button
-                      icon="pi pi-send"
-                      text
-                      rounded
-                      aria-label={'Ajukan ' + r.name}
-                      tooltip="Ajukan"
-                      disabled={saving}
-                      onClick={() => action(r, false)}
-                    />
-                    {r.status === 'DRAFT' && (
+                {canCreate &&
+                  r.userId === user.id &&
+                  ['DRAFT', 'RETURNED'].includes(r.status) && (
+                    <>
                       <Button
-                        icon="pi pi-trash"
+                        icon="pi pi-pencil"
                         text
                         rounded
-                        severity="danger"
-                        aria-label={'Hapus ' + r.name}
-                        tooltip="Hapus draf"
-                        disabled={saving}
-                        onClick={() => action(r, true)}
+                        aria-label={'Edit ' + r.name}
+                        tooltip={
+                          r.status === 'RETURNED'
+                            ? 'Perbaiki permohonan'
+                            : 'Edit draf'
+                        }
+                        disabled={saving || optionsLoading || !!optionsError}
+                        onClick={() => open(r)}
                       />
-                    )}
-                  </>
-                )}
+                      <Button
+                        icon="pi pi-send"
+                        text
+                        rounded
+                        aria-label={'Ajukan ' + r.name}
+                        tooltip="Ajukan"
+                        disabled={saving}
+                        onClick={() => action(r, false)}
+                      />
+                      {r.status === 'DRAFT' && (
+                        <Button
+                          icon="pi pi-trash"
+                          text
+                          rounded
+                          severity="danger"
+                          aria-label={'Hapus ' + r.name}
+                          tooltip="Hapus draf"
+                          disabled={saving}
+                          onClick={() => action(r, true)}
+                        />
+                      )}
+                    </>
+                  )}
               </div>
             )}
           />
@@ -559,39 +582,21 @@ export function Requests({ monitoring = false }) {
                 />,
               )}
             </div>
-            <h3>Kondisi dan alasan kebutuhan</h3>
-            <div className="request-form-grid">
-              {field(
-                'impact',
-                'Dampak jika ditunda dan alasannya',
-                <InputTextarea
-                  id="request-impact"
-                  value={values.impact}
-                  onChange={(e) => change('impact', e.target.value)}
-                  rows={5}
-                  maxLength={2000}
-                  autoResize
-                  required
-                  disabled={saving}
-                />,
-                'Jelaskan kegiatan yang terhambat dan akibat penundaan.',
-              )}
-              {field(
-                'substitute',
-                'Kondisi pengganti dan alasannya',
-                <InputTextarea
-                  id="request-substitute"
-                  value={values.substitute}
-                  onChange={(e) => change('substitute', e.target.value)}
-                  rows={5}
-                  maxLength={2000}
-                  autoResize
-                  required
-                  disabled={saving}
-                />,
-                'Jelaskan apakah tersedia pengganti sementara yang layak dan keterbatasannya.',
-              )}
-            </div>
+            <h3>Kondisi kebutuhan</h3>
+            {editor.id && !editor.impactSelection && (
+              <Message
+                severity="info"
+                text="Data lama masih tersimpan pada detail. Pilih kategori dampak dan pengganti sebelum menyimpan atau mengajukan kembali."
+              />
+            )}
+            <ConditionFields
+              value={values}
+              onChange={change}
+              options={options}
+              disabled={saving}
+              errors={fields}
+              prefix="request"
+            />
             <p className="muted">Lampiran belum tersedia pada tahap ini.</p>
             <div className="flex justify-end gap-2 mt-4">
               <Button
@@ -629,7 +634,7 @@ export function Requests({ monitoring = false }) {
               <h2>{detail.name}</h2>
               {tag(detail)}
             </div>
-            <RequestDetails item={detail} />
+            <RequestDetails item={detail} showRatings={monitoring} />
           </>
         )}
       </Dialog>

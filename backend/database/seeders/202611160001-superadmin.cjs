@@ -27,6 +27,19 @@ module.exports = {
               {
                 code,
                 name: code,
+                approval_stage:
+                  require('../../src/config/permissions').defaults(code)
+                    .approvalStage,
+                menu_keys: JSON.stringify(
+                  require('../../src/config/permissions').defaults(code)
+                    .menuKeys,
+                ),
+                request_scope: require('../../src/config/permissions').defaults(
+                  code,
+                ).requestScope,
+                can_create_requests:
+                  require('../../src/config/permissions').defaults(code)
+                    .canCreateRequests,
                 created_at: new Date(),
                 updated_at: new Date(),
               },

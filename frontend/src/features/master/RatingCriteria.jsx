@@ -1,3 +1,4 @@
+import { Checkbox } from 'primereact/checkbox';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'primereact/button';
 import { InputText } from 'primereact/inputtext';
@@ -27,13 +28,14 @@ const edit = (row) => ({
     label: rule.label,
     description: rule.description || '',
     score: rule.score,
+    active: rule.active !== false,
     lowerBound: rule.lowerBound ?? '',
     upperBound: rule.upperBound ?? '',
   })),
 });
-export function RatingCriteria() {
+export function RatingCriteria({ conditionsOnly = false }) {
   const [items, setItems] = useState([]),
-    [code, setCode] = useState('C4'),
+    [code, setCode] = useState(conditionsOnly ? 'C3' : 'C4'),
     [draft, setDraft] = useState(null),
     [dirty, setDirty] = useState(false),
     [loading, setLoading] = useState(true),
@@ -103,6 +105,7 @@ export function RatingCriteria() {
           label: '',
           description: '',
           score: null,
+          active: true,
           lowerBound: range && d.rules.length === 0 ? '0' : '',
           upperBound: '',
         },
@@ -126,6 +129,7 @@ export function RatingCriteria() {
           label: row.label,
           description: row.description,
           score: row.score,
+          active: row.active,
           lowerBound: range ? row.lowerBound.trim() : null,
           upperBound:
             range && row.upperBound.trim() ? row.upperBound.trim() : null,
@@ -161,10 +165,15 @@ export function RatingCriteria() {
       <div className="page-heading">
         <div>
           <span className="eyebrow muted">KONFIGURASI PENILAIAN</span>
-          <h1>Aturan Rating Kriteria</h1>
+          <h1>
+            {conditionsOnly
+              ? 'Master Dampak & Pengganti'
+              : 'Aturan Rating Kriteria'}
+          </h1>
           <p className="muted">
-            Atur rating kondisi nominal, dampak, pengganti, dan waktu. Bobot
-            Fuzzy AHP dikelola terpisah di Kriteria &amp; Bobot.
+            Atur nama kondisi, keterangan dan rating. Kondisi C3/C5 yang aktif
+            menjadi pilihan pada Permohonan dan Approval. Bobot Fuzzy AHP
+            dikelola terpisah di Kriteria &amp; Bobot.
           </p>
         </div>
         <Button
@@ -181,15 +190,17 @@ export function RatingCriteria() {
           ['C3', 'Dampak'],
           ['C5', 'Ketiadaan Pengganti'],
           ['C2', 'Waktu / Urgensi'],
-        ].map(([key, label]) => (
-          <Button
-            key={key}
-            label={label}
-            outlined={code !== key}
-            onClick={() => confirmDiscard(() => setCode(key))}
-            disabled={saving || loading}
-          />
-        ))}
+        ]
+          .filter(([key]) => !conditionsOnly || ['C3', 'C5'].includes(key))
+          .map(([key, label]) => (
+            <Button
+              key={key}
+              label={label}
+              outlined={code !== key}
+              onClick={() => confirmDiscard(() => setCode(key))}
+              disabled={saving || loading}
+            />
+          ))}
       </div>
       {loading && (
         <p role="status" className="muted">
@@ -305,6 +316,19 @@ export function RatingCriteria() {
                     }}
                   />
                 </div>
+                {!range && (
+                  <div className="flex items-center gap-2 mb-4">
+                    <Checkbox
+                      inputId={'rating-active-' + index}
+                      checked={rule.active}
+                      onChange={(e) => change(index, 'active', e.checked)}
+                      disabled={saving}
+                    />
+                    <label htmlFor={'rating-active-' + index}>
+                      Aktif sebagai pilihan permohonan
+                    </label>
+                  </div>
+                )}
                 <div className="rating-rule-grid">
                   <div className="field">
                     <label htmlFor={'rating-label-' + index}>

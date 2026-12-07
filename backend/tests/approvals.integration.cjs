@@ -9,6 +9,26 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
       models;
   const fixtures =
     await require('./helpers/authFixtures.cjs').createAuthFixtures();
+  const conditions =
+    await require('./helpers/conditionFixtures.cjs').createConditionFixtures(
+      [
+        'Dampak awal pemohon',
+        'Dampak hasil pemeriksaan admin',
+        'Fakta belum diverifikasi',
+        'Revisi setelah valid',
+        'Dampak diperbaiki pemohon',
+        'Dampak final valid',
+        'Ubah final',
+      ],
+      [
+        'Pengganti awal pemohon',
+        'Pengganti hasil pemeriksaan admin',
+        'Mohon perjelas pengganti yang tersedia',
+        'Pengganti final valid',
+      ],
+    );
+  const secondApprover =
+    await require('./helpers/authFixtures.cjs').createAuthFixtures();
   const repo = require('../src/repositories/requestRepository');
   const { createRequestService } = require('../src/services/requestService');
   const service = createRequestService(repo);
@@ -43,7 +63,7 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
     }
     return r.body.data;
   }
-  async function review(row, action, role = 'ADMINISTRATOR', extra = {}) {
+  async function review(row, action, role = 'KEUANGAN', extra = {}) {
     const r = await call(role, 'post', '/' + row.id + '/review').send({
       revision: row.revision,
       action,
@@ -73,8 +93,8 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
       amount: '125000.50',
       neededDate: '2026-12-01',
       activity: 'Kegiatan uji',
-      impact: 'Dampak awal pemohon',
-      substitute: 'Pengganti awal pemohon',
+      impactRuleId: conditions.id('Dampak awal pemohon'),
+      substituteRuleId: conditions.id('Pengganti awal pemohon'),
     };
     for (const role of ['ADMINISTRATOR', 'KEUANGAN', 'PEMOHON']) {
       const r = await client
@@ -93,7 +113,35 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
       ).status,
       401,
     );
+    const secondLogin = await client
+      .post('/api/v1/auth/login')
+      .set('Origin', env.origins[0])
+      .send(secondApprover.credentials('ADMINISTRATOR'));
+    tokens.OTHER_APPROVER = secondLogin.body.data.accessToken;
     let row = await create();
+    for (const action of ['START_REVIEW', 'UPDATE_REVIEW', 'VERIFY', 'RETURN'])
+      assert.equal(
+        (
+          await call('ADMINISTRATOR', 'post', '/' + row.id + '/review').send({
+            action,
+            revision: row.revision,
+            note: 'Tidak berwenang',
+          })
+        ).status,
+        403,
+      );
+    for (const action of ['APPROVE', 'REJECT'])
+      assert.equal(
+        (
+          await call('KEUANGAN', 'post', '/' + row.id + '/review').send({
+            action,
+            revision: row.revision,
+            note: 'Tidak berwenang',
+          })
+        ).status,
+        403,
+      );
+
     assert.equal(
       (
         await call('PEMOHON', 'post', '/' + row.id + '/review').send({
@@ -158,19 +206,19 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
     assert.ok(!queue.body.data.some((r) => r.id === draft.id));
     row = await review(row, 'START_REVIEW');
     assert.equal(row.status, 'UNDER_REVIEW');
-    row = await review(row, 'UPDATE_REVIEW', 'ADMINISTRATOR', {
-      impact: 'Dampak hasil pemeriksaan admin',
-      substitute: 'Pengganti hasil pemeriksaan admin',
+    row = await review(row, 'UPDATE_REVIEW', 'KEUANGAN', {
+      impactRuleId: conditions.id('Dampak hasil pemeriksaan admin'),
+      substituteRuleId: conditions.id('Pengganti hasil pemeriksaan admin'),
     });
     assert.equal(row.status, 'UNDER_REVIEW');
     let detail = (await call('PEMOHON', 'get', '/' + row.id)).body.data;
     assert.equal(detail.impact, 'Dampak hasil pemeriksaan admin');
     assert.equal(detail.amount, body.amount);
     let event = detail.history.at(-1);
-    assert.equal(event.actorRole, 'ADMINISTRATOR');
-    assert.equal(event.snapshot.before.impact, body.impact);
+    assert.equal(event.actorRole, 'KEUANGAN');
+    assert.equal(event.snapshot.before.impact, 'Dampak awal pemohon');
     assert.equal(event.snapshot.impact, detail.impact);
-    assert.equal(event.actorId, actors.ADMINISTRATOR.id);
+    assert.equal(event.actorId, actors.KEUANGAN.id);
     assert.equal(event.passwordHash, undefined);
     row = await review(row, 'VERIFY', 'KEUANGAN');
     assert.equal(row.status, 'VERIFIED');
@@ -180,17 +228,17 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
           action: 'APPROVE',
           revision: row.revision,
           note: 'Uji fakta berubah',
-          impact: 'Fakta belum diverifikasi',
+          impactRuleId: conditions.id('Fakta belum diverifikasi'),
         })
       ).status,
-      409,
+      422,
     );
     row = await review(row, 'UPDATE_REVIEW', 'KEUANGAN', {
-      impact: 'Revisi setelah valid',
+      impactRuleId: conditions.id('Revisi setelah valid'),
     });
     assert.equal(row.status, 'UNDER_REVIEW');
-    row = await review(row, 'RETURN', 'ADMINISTRATOR', {
-      substitute: 'Mohon perjelas pengganti yang tersedia',
+    row = await review(row, 'RETURN', 'KEUANGAN', {
+      substituteRuleId: conditions.id('Mohon perjelas pengganti yang tersedia'),
     });
     assert.equal(row.status, 'RETURNED');
     assert.equal(
@@ -212,7 +260,7 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
     );
     let res = await call('PEMOHON', 'put', '/' + row.id).send({
       ...body,
-      impact: 'Dampak diperbaiki pemohon',
+      impactRuleId: conditions.id('Dampak diperbaiki pemohon'),
       revision: row.revision,
     });
     assert.equal(res.status, 200);
@@ -227,12 +275,25 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
     detail = (await call('PEMOHON', 'get', '/' + row.id)).body.data;
     assert.ok(detail.history.some((e) => e.action === 'CORRECT'));
     assert.equal(detail.history.at(-1).action, 'RESUBMIT');
-    assert.equal(detail.history[0].snapshot.impact, body.impact);
+    assert.equal(detail.history[0].snapshot.impact, 'Dampak awal pemohon');
     row = await review(row, 'START_REVIEW', 'KEUANGAN');
-    row = await review(row, 'VERIFY', 'ADMINISTRATOR', {
-      impact: 'Dampak final valid',
-      substitute: 'Pengganti final valid',
+    row = await review(row, 'VERIFY', 'KEUANGAN', {
+      impactRuleId: conditions.id('Dampak final valid'),
+      substituteRuleId: conditions.id('Pengganti final valid'),
     });
+    await assert.rejects(
+      () =>
+        service.review(
+          row.id,
+          { action: 'APPROVE', revision: row.revision, note: 'Peran berubah' },
+          {
+            ...actors.KEUANGAN,
+            role: 'CUSTOM_APPROVER',
+            approvalStage: 'APPROVER',
+          },
+        ),
+      (e) => e.code === 'SELF_APPROVAL_PROTECTED',
+    );
     const beforeCount = await RequestEvent.count({
       where: { requestId: row.id },
     });
@@ -262,7 +323,7 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
         revision: row.revision,
         note: 'Keputusan admin',
       }),
-      call('KEUANGAN', 'post', '/' + row.id + '/review').send({
+      call('OTHER_APPROVER', 'post', '/' + row.id + '/review').send({
         action: 'REJECT',
         revision: row.revision,
         note: 'Keputusan keuangan',
@@ -280,26 +341,30 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
       'APPROVE',
       'REJECT',
       'UPDATE_REVIEW',
-    ])
+    ]) {
+      const actor = ['APPROVE', 'REJECT'].includes(action)
+        ? 'ADMINISTRATOR'
+        : 'KEUANGAN';
       assert.equal(
         (
-          await call('ADMINISTRATOR', 'post', '/' + row.id + '/review').send({
+          await call(actor, 'post', '/' + row.id + '/review').send({
             action,
             revision: detail.revision,
             note: 'Tindakan ulang',
-            impact: 'Ubah final',
           })
         ).status,
-        action === 'START_REVIEW' ? 422 : 409,
+        409,
       );
+    }
     row = await create('ADMINISTRATOR');
     row = await review(row, 'START_REVIEW', 'KEUANGAN');
-    row = await review(row, 'VERIFY', 'ADMINISTRATOR');
+    row = await review(row, 'VERIFY', 'KEUANGAN');
     row = await review(row, 'APPROVE', 'ADMINISTRATOR');
     assert.equal(row.status, 'APPROVED');
     row = await create();
-    row = await review(row, 'START_REVIEW', 'ADMINISTRATOR');
-    row = await review(row, 'REJECT', 'KEUANGAN');
+    row = await review(row, 'START_REVIEW', 'KEUANGAN');
+    row = await review(row, 'VERIFY', 'KEUANGAN');
+    row = await review(row, 'REJECT', 'ADMINISTRATOR');
     assert.equal(row.status, 'REJECTED');
     res = await call(
       'KEUANGAN',
@@ -314,6 +379,8 @@ test('MariaDB HTTP: approval Administrator/Keuangan, perubahan fakta, koreksi ul
     await Request.destroy({ where: { id: ids } });
     await TransactionType.destroy({ where: { id: transactionTypeId } });
     await Division.destroy({ where: { id: divisionId } });
+    await conditions.cleanup();
+    await secondApprover.cleanup();
     await fixtures.cleanup();
     await db.close();
   }

@@ -9,8 +9,8 @@ const body = {
   amount: '9999999999999999.99',
   neededDate: '2028-02-29',
   activity: 'Kegiatan',
-  impact: 'Dampak',
-  substitute: 'Pengganti',
+  impactRuleId: '12345678-1234-4234-8234-123456789014',
+  substituteRuleId: '12345678-1234-4234-8234-123456789015',
 };
 describe('Kontrak permohonan', () => {
   it('menjaga nominal string dan tanggal kalender', () => {

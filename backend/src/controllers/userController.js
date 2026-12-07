@@ -1,7 +1,7 @@
 function createUserController(service) {
   return {
     list: async (req, res) => res.json(await service.list(req.validatedQuery)),
-    options: (req, res) => res.json({ data: service.options() }),
+    options: async (req, res) => res.json({ data: await service.options() }),
     get: async (req, res) =>
       res.json({ data: await service.get(req.params.id) }),
     create: async (req, res) =>

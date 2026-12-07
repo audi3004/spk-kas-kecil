@@ -12,6 +12,7 @@ const rule = z
       .optional()
       .default('')
       .transform((v) => v || null),
+    active: z.boolean().default(true),
     score: z.number().int().min(1).max(5),
     lowerBound: z.string().nullable().default(null),
     upperBound: z.string().nullable().default(null),

@@ -6,3 +6,6 @@ dist/
 coverage/
 *.log
 uploads/
+
+# Cadangan database lokal (berisi data privat)
+backups/

@@ -1,3 +1,4 @@
+const { access } = require('../config/permissions');
 const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
@@ -9,6 +10,11 @@ const profile = (u) => ({
   username: u.username,
   email: u.email,
   role: u.roleCode,
+  roleName: u.Role?.name || u.roleCode,
+  menuKeys: access(u).menuKeys,
+  requestScope: access(u).requestScope,
+  canCreateRequests: access(u).canCreateRequests,
+  approvalStage: access(u).approvalStage,
 });
 function createAuthService(repo, env) {
   const fail = () =>
@@ -63,7 +69,7 @@ function createAuthService(repo, env) {
         u?.passwordHash ||
           '$2b$12$C6UzMDM.H6dfI/f/IKcEe.5eslGugZzJvSOpGCPKv0kZJ2hGVn7eW',
       );
-      if (!u || !valid || !u.active)
+      if (!u || !valid || !u.active || u.Role?.active === false)
         throw new AppError(
           401,
           'INVALID_CREDENTIALS',
@@ -103,7 +109,7 @@ function createAuthService(repo, env) {
           return null;
         }
         const u = await (findUser ? findUser(p.sub) : repo.findUser(p.sub));
-        if (!u?.active) {
+        if (!u?.active || u.Role?.active === false) {
           await update({ revokedAt: new Date() });
           return null;
         }
@@ -125,7 +131,8 @@ function createAuthService(repo, env) {
         s.revokedAt ||
         new Date(s.expiresAt) <= new Date() ||
         s.userId !== p.sub ||
-        !u?.active
+        !u?.active ||
+        u.Role?.active === false
       )
         throw fail();
       return { user: profile(u), sessionId: s.id };

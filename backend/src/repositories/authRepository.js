@@ -1,7 +1,8 @@
-const { db, User, Session } = require('../models');
+const { db, User, Session, Role } = require('../models');
 module.exports = {
-  findByUsername: (username) => User.findOne({ where: { username } }),
-  findUser: (id) => User.findByPk(id),
+  findByUsername: (username) =>
+    User.findOne({ where: { username }, include: Role }),
+  findUser: (id) => User.findByPk(id, { include: Role }),
   findSession: (id) => Session.findByPk(id),
   createSession: (data, expected) =>
     db.transaction(async (transaction) => {
@@ -28,7 +29,7 @@ module.exports = {
       return callback(
         session,
         async (changes) => session.update(changes, { transaction }),
-        (id) => User.findByPk(id, { transaction }),
+        (id) => User.findByPk(id, { transaction, include: Role }),
       );
     }),
 };

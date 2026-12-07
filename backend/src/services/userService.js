@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { AppError } = require('../utils/errors');
-const roles = require('../config/userRoles');
+const { catalog, hasMenu } = require('../config/permissions');
 const profile = (row) => ({
   id: row.id,
   username: row.username,
@@ -49,7 +49,16 @@ function createUserService(repo) {
         'Role Administrator belum tersedia.',
       );
     const actor = await repo.get(actorId, transaction, true);
-    if (!actor?.active || actor.roleCode !== 'ADMINISTRATOR')
+    if (
+      !actor?.active ||
+      !hasMenu(
+        {
+          Role: await repo.findRole(actor.roleCode, transaction),
+          roleCode: actor.roleCode,
+        },
+        'users',
+      )
+    )
       throw new AppError(
         403,
         'FORBIDDEN',
@@ -57,7 +66,7 @@ function createUserService(repo) {
       );
   }
   async function checkRole(code, transaction) {
-    if (!(await repo.findRole(code, transaction)))
+    if (!(await repo.findRole(code, transaction))?.active)
       throw new AppError(
         422,
         'INVALID_ROLE',
@@ -65,7 +74,14 @@ function createUserService(repo) {
       );
   }
   return {
-    options: () => ({ roles }),
+    options: async () => ({
+      roles: (await repo.roles()).map((row) => ({
+        ...row.toJSON(),
+        menus: catalog
+          .filter((m) => row.menuKeys.includes(m.key))
+          .map((m) => m.label),
+      })),
+    }),
     list: run(async (query) => {
       const { rows, count } = await repo.list(query);
       return {
@@ -106,10 +122,7 @@ function createUserService(repo) {
         const row = requireUser(await repo.get(id, transaction, true));
         checkRevision(row, data.revision);
         await checkRole(data.roleCode, transaction);
-        if (
-          id === actorId &&
-          (!data.active || data.roleCode !== 'ADMINISTRATOR')
-        )
+        if (id === actorId && (!data.active || data.roleCode !== row.roleCode))
           throw new AppError(
             409,
             'SELF_ACCESS_PROTECTED',

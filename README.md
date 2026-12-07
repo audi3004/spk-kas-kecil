@@ -72,7 +72,7 @@ Access token hanya di memori. Refresh cookie HttpOnly dengan rotasi/hash databas
 
 Build menghasilkan frontend/dist; host dengan fallback SPA ke index.html dan reverse proxy /api. Gunakan HTTPS, COOKIE_SECURE=true, origin eksplisit, secret kuat, dan TRUST_PROXY sesuai hop proxy; jangan mengekspos database. SameSite=Lax disarankan untuk same-origin. Topologi cross-site memerlukan peninjauan CSRF sebelum digunakan. Backend mendengarkan loopback untuk reverse proxy lokal.
 
-Menu: Administrator dapat melihat semua menu. Permohonan tersedia untuk Pemohon dan Administrator; Monitoring tersedia untuk Keuangan dan Administrator. Kriteria, bobot, master dan pengguna tetap dikelola Administrator. Approval & Koreksi dapat ditindaklanjuti Administrator/Keuangan; Prioritas masih kerangka.
+Menu: Administrator dapat melihat semua menu. Permohonan tersedia untuk semua role: Pemohon melihat miliknya sendiri, sedangkan Administrator/Keuangan melihat seluruh pemohon. Kriteria, bobot, master dan pengguna tetap dikelola Administrator. Approval & Koreksi dapat ditindaklanjuti Administrator/Keuangan; Prioritas masih kerangka.
 
 Panel Pengaturan Tampilan tersedia lewat ikon palet/menu profil: biru/hijau, light/dark/system, skala kecil/normal/besar dan reset. Preferensi bertahan saat reload. Sidebar menjadi drawer pada layar kecil. Uji manual setelah seed: login Superadmin, reload, refresh/logout, tema dan overlay di kedua mode, layar 390px/desktop, keyboard/focus. Pengujian izin tiga role memakai fixture akun sementara dalam tes integrasi.
 
@@ -165,14 +165,64 @@ Migration revision sudah dijalankan di workspace; instalasi baru menjalankan `np
 
 ## Permohonan dan monitoring
 
-Buka **Permohonan** lalu **Tambah permohonan**. Isi kebutuhan, divisi/bagian, jenis transaksi sesuai bagian, kegiatan, nominal rupiah, tanggal dibutuhkan, dampak penundaan beserta alasan, dan kondisi pengganti beserta alasan. Nominal diisi tanpa pemisah ribuan, misalnya `250000,00`. Simpan draf, periksa melalui detail, lalu klik ikon **Ajukan** pada baris tabel. Draf milik sendiri dapat diedit/dihapus; data yang diajukan terkunci sampai dikembalikan untuk koreksi. Daftar menyediakan pencarian, status, pagination, urutan dan format rupiah/tanggal Indonesia. Formulir dua kolom menjadi satu kolom pada layar kecil.
+Buka **Permohonan** lalu **Tambah permohonan**. Isi kebutuhan, divisi/bagian, jenis transaksi sesuai bagian, kegiatan, nominal rupiah, tanggal dibutuhkan, pilihan dampak penundaan dan pilihan kondisi pengganti. Nominal diisi tanpa pemisah ribuan, misalnya `250000,00`. Simpan draf, periksa melalui detail, lalu klik ikon **Ajukan** pada baris tabel. Draf milik sendiri dapat diedit/dihapus; data yang diajukan terkunci sampai dikembalikan untuk koreksi. Daftar menyediakan pencarian, status, pagination, urutan dan format rupiah/tanggal Indonesia. Formulir dua kolom menjadi satu kolom pada layar kecil.
 
-Administrator tetap membuat permohonan atas namanya sendiri. Gunakan **Monitoring Pengajuan** untuk membaca seluruh pemohon. Perubahan fakta dampak/pengganti dan keputusan dilakukan melalui Approval & Koreksi oleh Administrator/Keuangan. Rating otomatis dan pencairan belum tersedia. Lampiran belum tersedia. Terapkan migration dengan `npm run migrate -w backend`. Restart backend/frontend development jika proses lama masih berjalan. Kontrak dan batas fitur: [API Permohonan](docs/api-requests.md).
+Administrator tetap membuat permohonan atas namanya sendiri. Administrator/Keuangan membaca seluruh pemohon langsung melalui **Permohonan**. Koreksi dilakukan Checker dan keputusan oleh Approver melalui Approval & Koreksi. Rating otomatis dan pencairan belum tersedia. Lampiran belum tersedia. Terapkan migration dengan `npm run migrate -w backend`. Restart backend/frontend development jika proses lama masih berjalan. Kontrak dan batas fitur: [API Permohonan](docs/api-requests.md).
 
 ## Approval & Koreksi
 
-Administrator dan Keuangan dapat membuka pengajuan, klik **Mulai pemeriksaan**, lalu periksa dampak dan kondisi pengganti. Kedua fakta tersebut dapat diedit dengan catatan; nominal dan identitas pemohon tetap mengikuti data pengajuan. Klik **Simpan perubahan fakta** atau langsung **Nyatakan valid** dengan fakta hasil pemeriksaan. Setelah valid, isi catatan keputusan lalu **Setujui**, atau pilih **Tolak** dengan alasan. Persetujuan/penolakan bersifat final. Jika fakta yang telah valid diubah, simpan dan verifikasi ulang sebelum menyetujui.
+Approval berjalan dalam dua tahap. **Checker** membuka pengajuan, klik **Mulai pemeriksaan**, mengoreksi dampak/kondisi pengganti dengan catatan, lalu **Nyatakan valid - teruskan ke Approver**. **Approver** hanya membaca hasil Checker dan memilih **Setujui** atau **Tolak** dengan catatan, tanpa kolom koreksi. Keputusan hanya dapat diambil pada data VERIFIED oleh pengguna yang berbeda dari Checker. Perubahan fakta oleh Checker setelah valid membuka pemeriksaan kembali dan memerlukan verifikasi ulang.
 
 Untuk data yang belum lengkap, gunakan **Kembalikan untuk koreksi** dan tulis hal yang perlu diperbaiki. Pemohon membuka **Permohonan**, memilih status **Perlu koreksi**, membaca catatan, menyimpan perbaikan, lalu mengajukan ulang. Semua perubahan/keputusan mempunyai riwayat pemeriksa, waktu, catatan, serta fakta sebelum/sesudah. Filter Approval default **Diajukan**; pilih **Sedang diperiksa**, **Valid** atau kosongkan filter untuk melanjutkan pemeriksaan berikutnya. Monitoring dan detail pemohon mengikuti status terbaru.
 
 Migration `202611160004-request-events.cjs` telah diterapkan di workspace; instalasi lain jalankan `npm run migrate`. Tidak ada seed pengajuan/keputusan. Tidak ada pencairan dana atau penghitungan prioritas otomatis saat approval. Kontrak lengkap: [API Permohonan dan Approval](docs/api-requests.md).
+
+## Master Dampak & Pengganti
+
+Administrator membuka **Master Dampak & Pengganti**, lalu pilih tab Dampak (C3) atau Ketiadaan Pengganti (C5). Atur nama kondisi, keterangan, rating 1-5, dan checkbox aktif, kemudian **Simpan Pengaturan**. Data yang sama juga dapat dikelola melalui Aturan Rating Kriteria. Contoh seed C3: dampak ringan/sedang/berat; C5: pengganti layak tersedia, tersedia tetapi terbatas, atau tidak ada pengganti layak.
+
+Form Permohonan dan Approval kini menggunakan dropdown dengan keterangan kondisi. Rating kategori ditentukan backend dari master; bobot Fuzzy AHP tetap terpisah di Kriteria & Bobot. Kondisi nonaktif tidak ditawarkan untuk pilihan baru. Nama/rating disimpan sebagai snapshot agar perubahan master tidak mengubah data dan riwayat yang sudah tercatat. Data lama tetap terbaca; pilih kategori ketika mengedit/mengajukan atau memverifikasi data lama.
+
+Migration `202611170001-request-condition-choices.cjs` sudah diterapkan di workspace. Instalasi lain menjalankan `npm run migrate`; tidak ada dependensi baru. Seed simulasi C3/C5 yang sudah ada digunakan kembali, tanpa menimpa pengaturan perusahaan. Rincian kontrak/migrasi ada di [API Permohonan](docs/api-requests.md).
+
+## Penggabungan monitoring - 21 November 2026
+
+Menu Monitoring Pengajuan digabung ke **Permohonan**. Administrator dan Keuangan melihat seluruh permohonan beserta pemohon, status, filter dan riwayat; Pemohon tetap hanya melihat miliknya. Administrator tetap dapat menambah permohonan dan mengedit/menghapus draf atau memperbaiki RETURNED miliknya sendiri. Keuangan membaca daftar dan mengambil tindakan melalui Approval & Koreksi. Tautan lama `/monitoring-pengajuan` mengarah ke `/pengajuan-saya`. Tidak ada perubahan database atau izin mutasi record orang lain.
+
+## Hak akses dan tahap Checker/Approver
+
+Di sidebar, kelompok **Master Data** berisi menu master, aturan rating dan kriteria/bobot. Kelompok **Administrator** memisahkan **Pengguna** dari **Master Hak Akses**. Kelompok dapat dibuka/tutup, termasuk pada drawer mobile. Hak akses baru dibuat melalui Master Hak Akses dengan pilihan menu, cakupan permohonan dan izin membuat permohonan sendiri; kemudian ditetapkan pada akun melalui Pengguna.
+
+Jika menu Approval & Koreksi diaktifkan, pilih kewenangan **Checker**, **Approver**, atau **Hanya melihat**. Satu hak akses hanya memiliki satu tahap. Bawaan saat ini: **Keuangan = Checker**, **Administrator = Approver**, **Pemohon = tanpa tindakan approval**. Administrator bawaan tetap dilindungi untuk menjaga akses pengelolaan; membuat Checker/Approver tambahan dilakukan dengan hak akses baru dan akun yang berbeda. Tidak dibuat akun uji permanen.
+
+Migration `202611300002-checker-approver.cjs` telah diterapkan. Sesi pengguna yang mempunyai menu approval dicabut agar masuk ulang menggunakan kewenangan terbaru. Data dan keputusan final lama dipertahankan. Permohonan valid lama yang belum memiliki audit tahap Checker harus diverifikasi ulang oleh Checker sebelum keputusan. Detail API: [Hak Akses](docs/api-roles.md), [Permohonan](docs/api-requests.md).
+
+## Dashboard informatif
+
+Dashboard memakai data permohonan nyata sesuai hak akses: kartu nominal/jumlah, antrean Checker/Approver atau draf/koreksi pribadi, kebutuhan lewat tanggal atau dalam 7 hari, distribusi status, tren enam bulan, serta ringkasan per bagian. Administrator/pengguna berizin juga melihat status model aktif, jumlah aturan rating aktif, akun dan hak akses. Semua nilai uang tetap presisi dan kalender mengikuti Asia/Jakarta.
+
+Klik **Perbarui data** untuk memuat ringkasan terbaru. Buka detail kebutuhan tanpa mengubah data, atau lanjutkan ke Permohonan/Approval dengan filter dan detail yang sesuai. Ringkasan periode adalah seluruh data; tren memakai tanggal pembuatan. Daftar kebutuhan mendekati tanggal bukan peringkat Fuzzy AHP. Tidak ada saldo kas/pencairan atau skor prioritas buatan. Dashboard-only tidak memberi akses ke data permohonan.
+
+Tidak diperlukan migration atau seed baru untuk dashboard. Backend tetap port 5000. Rincian definisi angka, scope dan pengujian: [API Dashboard](docs/api-dashboard.md). Pemeriksaan visual browser belum dilakukan.
+
+## Prioritas Pengajuan untuk Keuangan
+
+Menu **Prioritas Pengajuan** menyediakan filter bagian, jenis transaksi, tanggal kebutuhan, nama kebutuhan dan tanggal acuan bersama. Kandidat hanya permohonan yang valid dari Checker dan belum diputuskan. Pilih kebijakan tanggal lewat, lalu **Hitung & simpan peringkat**. Tabel menampilkan ranking, pemohon, nominal, tanggal kebutuhan dan skor; **Lihat skor** menjelaskan rating, bobot dan kontribusi tiap kriteria. Data yang belum layak dihitung ditampilkan terpisah dengan alasan.
+
+Bobot diambil dari model Fuzzy AHP aktif, kemudian diagregasi dengan rating / 5 sesuai konfigurasi. Jika model belum aktif, pengelola harus meninjau/ mengaktifkannya di Kriteria & Bobot; sistem tidak memakai bobot buatan atau mengaktifkan model otomatis. Peringkat membantu keputusan dan tidak otomatis menyetujui/mencairkan dana.
+
+Tab **Riwayat perhitungan** menyimpan snapshot model, aturan, data terverifikasi, filter dan skor. Riwayat tidak berubah ketika master/status berubah, dan tautan Approval selalu membuka status terkini. Migration `202611300003-priority-batches.cjs` sudah diterapkan di workspace; instalasi lain jalankan `npm run migrate`. Tidak ada seed prioritas atau paket tambahan. Definisi rumus, tanggal dan API: [Prioritas Pengajuan](docs/api-priorities.md).
+
+## Dokumentasi kode pembobotan Fuzzy AHP
+
+[Dokumentasi code generation per langkah](docs/fuzzy-ahp-code-generation.md) menjelaskan jawaban kuesioner hingga bobot akhir dengan potongan source, lokasi/baris kode, rumus, diagram alur dan contoh angka dari mesin aplikasi. Contoh dapat dijalankan melalui `node docs/examples/fuzzy-ahp-example.cjs`, tanpa database atau perubahan model aktif.
+
+### Skala TFN v2
+
+Jalankan `npm run migrate` untuk memperbarui Draft yang belum pernah aktif ke `buckley-tfn-centroid-v2` sesuai tabel proyek (3 Desember 2026). Jawaban tetap disimpan; hasil Draft harus dihitung ulang. Model yang pernah aktif dan snapshot prioritas tetap memakai hasil historisnya. Untuk memakai tabel baru pada model lama: Versi Draft Baru -> Hitung -> Aktifkan. Profil lama tidak dapat dipakai menghitung prioritas baru.
+
+### Reset data proyek lokal
+
+`node backend/scripts/reset-project.cjs` menampilkan pratinjau. Tambahkan `--execute` untuk mereset database lokal `prikas_db` non-production. Utilitas membuat cadangan SQL lengkap di `backups/` (diabaikan Git), kemudian menghapus permohonan, riwayat, prioritas, sesi login, master, hak akses non-administrator dan pengguna non-administrator dalam satu transaksi. Akun berhak ADMINISTRATOR beserta password dan konfigurasi hak aksesnya dipertahankan, begitu juga satu Model Awal PRIKAS (Simulasi), status/hasilnya, state versi dan metadata migration/seeder. Validasi harus lolos sebelum commit. Login kembali sesudah reset. Cadangan berisi data privat dan hash password; simpan secara lokal.
+
+Reset tidak menghitung ulang atau mengaktifkan model bobot baru. Bila model simulasi masih memakai TFN v1, buat versi Draft baru, hitung lalu aktifkan agar menggunakan TFN terbaru. Master yang dikosongkan dapat diisi lagi melalui aplikasi; data referensi awal dapat dipulihkan memakai skrip seed spesifik sesuai kebutuhan. Hindari menjalankan seluruh seed jika ingin mempertahankan kondisi kosong setelah reset.

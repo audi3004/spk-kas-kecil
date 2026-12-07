@@ -27,17 +27,17 @@ const CRITERIA = [
 ];
 const SCALE = [
   [1, 'Sama penting', [1, 1, 1]],
-  [2, 'Antara sama dan cukup lebih penting', [1, 2, 3]],
-  [3, 'Cukup lebih penting', [2, 3, 4]],
-  [4, 'Antara cukup dan kuat', [3, 4, 5]],
-  [5, 'Lebih penting dengan kuat', [4, 5, 6]],
-  [6, 'Antara kuat dan sangat kuat', [5, 6, 7]],
-  [7, 'Sangat kuat lebih penting', [6, 7, 8]],
-  [8, 'Antara sangat kuat dan mutlak', [7, 8, 9]],
-  [9, 'Mutlak lebih penting', [8, 9, 9]],
+  [2, 'Antara sama dan sedikit lebih penting', [1, 2, 4]],
+  [3, 'Sedikit lebih penting', [1, 3, 5]],
+  [4, 'Nilai antara skala 3 dan 5', [2, 4, 6]],
+  [5, 'Lebih penting secara kuat', [3, 5, 7]],
+  [6, 'Nilai antara skala 5 dan 7', [4, 6, 8]],
+  [7, 'Sangat lebih penting', [5, 7, 9]],
+  [8, 'Nilai antara skala 7 dan 9', [6, 8, 10]],
+  [9, 'Memiliki kepentingan ekstrem', [7, 9, 11]],
 ].map(([value, label, tfn]) => ({ value, label, tfn }));
 const METHOD = {
-  id: 'buckley-tfn-centroid-v1',
+  id: 'buckley-tfn-centroid-v2',
   name: 'Buckley geometric mean / centroid',
   threshold: 0.1,
   tolerance: 1e-12,

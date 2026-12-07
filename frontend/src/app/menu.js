@@ -1,4 +1,4 @@
-export const menus = [
+const definitions = [
   {
     path: '/dashboard',
     label: 'Dashboard',
@@ -10,16 +10,9 @@ export const menus = [
     path: '/pengajuan-saya',
     label: 'Permohonan',
     icon: 'pi pi-file-edit',
-    roles: ['PEMOHON', 'ADMINISTRATOR'],
+    roles: ['PEMOHON', 'KEUANGAN', 'ADMINISTRATOR'],
     description:
-      'Pengajuan milik sendiri, status, riwayat, dan tindak lanjut koreksi.',
-  },
-  {
-    path: '/monitoring-pengajuan',
-    label: 'Monitoring Pengajuan',
-    icon: 'pi pi-list',
-    roles: ['KEUANGAN', 'ADMINISTRATOR'],
-    description: 'Pemantauan pengajuan lintas pemohon, pencarian, dan filter.',
+      'Daftar permohonan, status, riwayat, dan tindak lanjut sesuai hak akses.',
   },
   {
     path: '/approval-koreksi',
@@ -54,6 +47,14 @@ export const menus = [
       'Atur rating nominal, dampak penundaan, ketiadaan pengganti, dan waktu.',
   },
   {
+    path: '/master/kondisi-penilaian',
+    label: 'Master Dampak & Pengganti',
+    icon: 'pi pi-list-check',
+    roles: ['ADMINISTRATOR'],
+    description:
+      'Pilihan dampak dan kondisi pengganti, keterangan, rating 1-5 dan status aktif.',
+  },
+  {
     path: '/master/jenis-transaksi',
     label: 'Master Jenis Transaksi',
     icon: 'pi pi-tags',
@@ -70,14 +71,62 @@ export const menus = [
   },
   {
     path: '/master/pengguna',
-    label: 'Pengguna & Hak Akses',
+    label: 'Pengguna',
     icon: 'pi pi-users',
     roles: ['ADMINISTRATOR'],
     description: 'Pengelolaan akun, role, dan status aktif pengguna.',
   },
 ];
+const routeKeys = {
+  '/dashboard': 'dashboard',
+  '/pengajuan-saya': 'requests',
+  '/approval-koreksi': 'approvals',
+  '/prioritas-pengajuan': 'priorities',
+  '/kriteria-bobot': 'weights',
+  '/pengaturan/rating-kriteria': 'ratings',
+  '/master/kondisi-penilaian': 'conditions',
+  '/master/jenis-transaksi': 'transactionTypes',
+  '/master/divisi-bagian': 'divisions',
+  '/master/pengguna': 'users',
+};
+export const menus = [
+  ...definitions.map((m) => ({
+    ...m,
+    key: routeKeys[m.path],
+    group:
+      m.path === '/master/pengguna'
+        ? 'administrator'
+        : m.path.startsWith('/master/') ||
+            ['/kriteria-bobot', '/pengaturan/rating-kriteria'].includes(m.path)
+          ? 'master'
+          : null,
+  })),
+  {
+    key: 'roles',
+    group: 'administrator',
+    path: '/administrator/hak-akses',
+    label: 'Master Hak Akses',
+    icon: 'pi pi-shield',
+    roles: ['ADMINISTRATOR'],
+    description:
+      'Kelola hak akses, menu yang diizinkan dan cakupan permohonan.',
+  },
+];
+export const menuGroups = [
+  { key: 'master', label: 'Master Data', icon: 'pi pi-database' },
+  { key: 'administrator', label: 'Administrator', icon: 'pi pi-cog' },
+];
+export const canAccess = (user, menu) =>
+  Array.isArray(user?.menuKeys) && user.menuKeys.includes(menu.key);
+export const roleName = (user) =>
+  user?.roleName || roleLabels[user?.role] || user?.role || '';
 export const roleLabels = {
   PEMOHON: 'Pemohon',
   KEUANGAN: 'Keuangan',
   ADMINISTRATOR: 'Administrator',
 };
+
+export const firstMenuPath = (user) =>
+  !user
+    ? '/login'
+    : menus.find((menu) => canAccess(user, menu))?.path || '/akses-ditolak';

@@ -12,7 +12,7 @@ module.exports = [
       'Memantau dan memeriksa pengajuan serta melihat rekomendasi prioritas.',
     menus: [
       'Dashboard',
-      'Monitoring Pengajuan',
+      'Permohonan',
       'Approval & Koreksi',
       'Prioritas Pengajuan',
     ],
@@ -25,11 +25,11 @@ module.exports = [
     menus: [
       'Dashboard',
       'Permohonan',
-      'Monitoring Pengajuan',
       'Approval & Koreksi',
       'Prioritas Pengajuan',
       'Kriteria & Bobot',
       'Aturan Rating Kriteria',
+      'Master Dampak & Pengganti',
       'Master Jenis Transaksi',
       'Master Divisi/Bagian',
       'Pengguna & Hak Akses',

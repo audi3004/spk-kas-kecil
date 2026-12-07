@@ -14,6 +14,8 @@ test('MariaDB HTTP: permohonan, kepemilikan, nominal, revisi, ajukan dan monitor
   } = require('../src/models');
   const fixtures =
     await require('./helpers/authFixtures.cjs').createAuthFixtures();
+  const conditions =
+    await require('./helpers/conditionFixtures.cjs').createConditionFixtures();
   const app = require('../src/app').createApp({
     env: { ...env, NODE_ENV: 'test' },
     service: require('../src/services/authService').createAuthService(
@@ -67,8 +69,8 @@ test('MariaDB HTTP: permohonan, kepemilikan, nominal, revisi, ajukan dan monitor
       amount: '1234567890123456.78',
       neededDate: '2026-11-30',
       activity: 'Test activity',
-      impact: 'Kegiatan tertunda karena alat belum tersedia.',
-      substitute: 'Tidak tersedia pengganti yang layak.',
+      impactRuleId: conditions.impactRuleId,
+      substituteRuleId: conditions.substituteRuleId,
     };
     for (const invalid of [
       { amount: '0' },
@@ -244,6 +246,7 @@ test('MariaDB HTTP: permohonan, kepemilikan, nominal, revisi, ajukan dan monitor
     await Request.destroy({ where: { id: ids } });
     await TransactionType.destroy({ where: { id: t } });
     await Division.destroy({ where: { id: [d, other] } });
+    await conditions.cleanup();
     await fixtures.cleanup();
     await db.close();
   }

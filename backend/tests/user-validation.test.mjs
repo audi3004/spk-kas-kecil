@@ -16,7 +16,7 @@ it('kontrak tambah pengguna: username, role dan password baru', () => {
   for (const changed of [
     { password: 'short' },
     { password: '\u00e9'.repeat(37) },
-    { roleCode: 'ROOT' },
+    { roleCode: 'invalid role' },
     { name: ' ' },
     { active: 'true' },
     { passwordHash: 'spoof' },

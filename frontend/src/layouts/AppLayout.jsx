@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Button } from 'primereact/button';
 import { Sidebar } from 'primereact/sidebar';
@@ -6,7 +6,7 @@ import { Menu } from 'primereact/menu';
 import { Toast } from 'primereact/toast';
 import { AppearancePanel } from '../components/AppearancePanel';
 import { useAuth } from '../contexts/AuthContext';
-import { menus, roleLabels } from '../app/menu';
+import { menus, menuGroups, canAccess, roleName } from '../app/menu';
 import { errorMessage } from '../services/api';
 export function AppLayout() {
   const { user, logout } = useAuth();
@@ -17,21 +17,63 @@ export function AppLayout() {
     toast = useRef(null);
   const location = useLocation();
   const current = menus.find((m) => m.path === location.pathname);
-  const links = (
+  const [groups, setGroups] = useState({ master: true, administrator: true });
+  useEffect(() => {
+    if (current?.group) setGroups((g) => ({ ...g, [current.group]: true }));
+  }, [current?.group]);
+  const visibleMenus = menus.filter((m) => canAccess(user, m));
+  const link = (m) => (
+    <NavLink
+      key={m.path}
+      title={m.label}
+      to={m.path}
+      onClick={() => setMobile(false)}
+    >
+      <i className={m.icon} />
+      <span>{m.label}</span>
+    </NavLink>
+  );
+  const links = (surface, compact = false) => (
     <nav aria-label="Menu utama">
-      {menus
-        .filter((m) => m.roles.includes(user.role))
-        .map((m) => (
-          <NavLink
-            key={m.path}
-            title={m.label}
-            to={m.path}
-            onClick={() => setMobile(false)}
-          >
-            <i className={m.icon} />
-            <span>{m.label}</span>
-          </NavLink>
-        ))}
+      {visibleMenus.filter((m) => !m.group).map(link)}
+      {menuGroups.map((group) => {
+        const children = visibleMenus.filter((m) => m.group === group.key);
+        if (!children.length) return null;
+        const expanded = groups[group.key] && !compact,
+          id = 'nav-' + surface + '-' + group.key;
+        return (
+          <div className="nav-group" key={group.key}>
+            <button
+              type="button"
+              className={
+                'nav-group-toggle ' +
+                (current?.group === group.key ? 'has-active' : '')
+              }
+              title={group.label}
+              aria-expanded={expanded}
+              aria-controls={id}
+              onClick={() => {
+                if (compact) {
+                  setCollapsed(false);
+                  setGroups((g) => ({ ...g, [group.key]: true }));
+                } else setGroups((g) => ({ ...g, [group.key]: !g[group.key] }));
+              }}
+            >
+              <i className={group.icon} />
+              <span>{group.label}</span>
+              <i
+                className={
+                  'nav-group-chevron pi ' +
+                  (expanded ? 'pi-chevron-down' : 'pi-chevron-right')
+                }
+              />
+            </button>
+            <div id={id} className="nav-group-children" hidden={!expanded}>
+              {children.map(link)}
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
   async function exit() {
@@ -56,7 +98,7 @@ export function AppLayout() {
           </div>
         </div>
         <div className="nav-caption">RUANG KERJA</div>
-        {links}
+        {links('desktop', collapsed)}
         <div className="sidebar-foot">
           <i className="pi pi-shield" />
           <span>Data simulasi penelitian</span>
@@ -108,7 +150,7 @@ export function AppLayout() {
               <span className="avatar">{user.name[0]}</span>
               <span className="profile-name">
                 {user.name}
-                <small>{roleLabels[user.role]}</small>
+                <small>{roleName(user)}</small>
               </span>
               <i className="pi pi-angle-down" />
             </Button>
@@ -146,7 +188,7 @@ export function AppLayout() {
         onHide={() => setMobile(false)}
         header="PRIKAS - Kas Kecil"
       >
-        {links}
+        {links('mobile')}
       </Sidebar>
       <AppearancePanel
         visible={appearance}

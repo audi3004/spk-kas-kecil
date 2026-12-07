@@ -12,9 +12,9 @@ const transitions = {
   START_REVIEW: { SUBMITTED: 'UNDER_REVIEW' },
   UPDATE_REVIEW: { UNDER_REVIEW: 'UNDER_REVIEW', VERIFIED: 'UNDER_REVIEW' },
   RETURN: { UNDER_REVIEW: 'RETURNED', VERIFIED: 'RETURNED' },
-  VERIFY: { UNDER_REVIEW: 'VERIFIED' },
+  VERIFY: { UNDER_REVIEW: 'VERIFIED', VERIFIED: 'VERIFIED' },
   APPROVE: { VERIFIED: 'APPROVED' },
-  REJECT: { UNDER_REVIEW: 'REJECTED', VERIFIED: 'REJECTED' },
+  REJECT: { VERIFIED: 'REJECTED' },
 };
 function reviewTransition(status, action, factsChanged) {
   const next = transitions[action]?.[status];

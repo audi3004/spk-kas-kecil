@@ -158,11 +158,13 @@ test('MariaDB HTTP: pengaturan rating, validasi, konflik revisi dan otorisasi', 
         revision: revisions[code],
         rules: [
           range('Kondisi uji A', null, null, 1),
-          range('Kondisi uji B', null, null, 5),
+          { ...range('Kondisi uji B', null, null, 5), active: false },
         ],
       });
       assert.equal(changed.status, 200);
       assert.equal(changed.body.data.rules[0].lowerBound, null);
+      assert.equal(changed.body.data.rules[0].active, true);
+      assert.equal(changed.body.data.rules[1].active, false);
     }
     assert.equal((await call('get', 'C1')).status, 422);
     assert.equal(

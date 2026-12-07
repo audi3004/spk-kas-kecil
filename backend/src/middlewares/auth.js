@@ -1,3 +1,4 @@
+const { hasMenu } = require('../config/permissions');
 const { AppError } = require('../utils/errors');
 const authenticate = (service) => async (req, res, next) => {
   try {
@@ -20,4 +21,12 @@ const requireOwner = (user, record) => {
   if (record.userId !== user.id)
     throw new AppError(403, 'FORBIDDEN', 'Data bukan milik Anda.');
 };
-module.exports = { authenticate, authorize, requireOwner };
+const requireMenu =
+  (...keys) =>
+  (req, res, next) =>
+    keys.some((key) => hasMenu(req.auth.user, key))
+      ? next()
+      : next(
+          new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses menu ini.'),
+        );
+module.exports = { authenticate, authorize, requireOwner, requireMenu };

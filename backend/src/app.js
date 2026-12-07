@@ -17,6 +17,9 @@ function createApp({
   weightModelService,
   userService,
   requestService,
+  roleService,
+  dashboardService,
+  priorityService,
 }) {
   const app = express();
   app.disable('x-powered-by');
@@ -49,6 +52,9 @@ function createApp({
       weightModelService,
       userService,
       requestService,
+      roleService,
+      dashboardService,
+      priorityService,
     ),
   );
   app.use((req, res) =>

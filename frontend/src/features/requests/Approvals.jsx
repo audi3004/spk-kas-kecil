@@ -1,9 +1,12 @@
+import { useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { ConditionFields } from './ConditionFields';
 import { Dropdown } from 'primereact/dropdown';
 import { InputTextarea } from 'primereact/inputtextarea';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { RequestStatus, requestStatuses } from './RequestStatus';
 import { RequestHistory } from './RequestHistory';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from 'primereact/button';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
@@ -16,13 +19,25 @@ import { api, errorMessage } from '../../services/api';
 import { RequestDetails } from './RequestDetails';
 import { money, date } from './requestFormat';
 export function Approvals() {
+  const [searchParams] = useSearchParams();
+  const requestedStatus = searchParams.get('status'),
+    detailId = searchParams.get('detail');
+  const { user } = useAuth();
+  const checker = user.approvalStage === 'CHECKER',
+    approver = user.approvalStage === 'APPROVER';
   const [query, setQuery] = useState({
       page: 1,
       pageSize: 10,
       sort: 'createdAt',
       direction: 'ASC',
       search: '',
-      status: 'SUBMITTED',
+      status: requestStatuses.some((s) => s.value === requestedStatus)
+        ? requestedStatus
+        : requestedStatus === 'all'
+          ? undefined
+          : approver
+            ? 'VERIFIED'
+            : 'SUBMITTED',
     }),
     [search, setSearch] = useState(''),
     [items, setItems] = useState([]),
@@ -33,9 +48,14 @@ export function Approvals() {
     [detail, setDetail] = useState(null),
     [opening, setOpening] = useState(null),
     [note, setNote] = useState(''),
-    [facts, setFacts] = useState({ impact: '', substitute: '' }),
+    [facts, setFacts] = useState({
+      impactRuleId: null,
+      substituteRuleId: null,
+    }),
     [saving, setSaving] = useState(false),
-    [reviewError, setReviewError] = useState('');
+    [reviewError, setReviewError] = useState(''),
+    [conditionOptions, setConditionOptions] = useState(null),
+    [conditionError, setConditionError] = useState('');
   const toast = useRef(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -64,12 +84,29 @@ export function Approvals() {
       });
     return () => controller.abort();
   }, [query, reload]);
-  async function open(row) {
+  useEffect(() => {
+    if (!checker) return;
+    const c = new AbortController();
+    setConditionError('');
+    api
+      .get('/requests/options', { signal: c.signal })
+      .then(({ data }) => {
+        if (!c.signal.aborted) setConditionOptions(data.data);
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setConditionError(errorMessage(e));
+      });
+    return () => c.abort();
+  }, [reload, checker]);
+  const open = useCallback(async (row) => {
     setOpening(row.id);
     try {
       const { data } = await api.get('/requests/' + row.id);
       setDetail(data.data);
-      setFacts({ impact: data.data.impact, substitute: data.data.substitute });
+      setFacts({
+        impactRuleId: data.data.impactRuleId,
+        substituteRuleId: data.data.substituteRuleId,
+      });
       setNote('');
       setReviewError('');
     } catch (e) {
@@ -81,10 +118,20 @@ export function Approvals() {
     } finally {
       setOpening(null);
     }
-  }
+  }, []);
+  useEffect(() => {
+    if (
+      detailId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        detailId,
+      )
+    )
+      open({ id: detailId });
+  }, [detailId, open]);
   const dirty =
     !!detail &&
-    (facts.impact !== detail.impact || facts.substitute !== detail.substitute);
+    (facts.impactRuleId !== detail.impactRuleId ||
+      facts.substituteRuleId !== detail.substituteRuleId);
   const labels = {
     START_REVIEW: 'Mulai pemeriksaan',
     UPDATE_REVIEW: 'Simpan perubahan fakta',
@@ -100,8 +147,8 @@ export function Approvals() {
       return;
     }
     if (
-      action !== 'START_REVIEW' &&
-      (!facts.impact.trim() || !facts.substitute.trim())
+      ['UPDATE_REVIEW', 'VERIFY'].includes(action) &&
+      (!facts.impactRuleId || !facts.substituteRuleId)
     ) {
       setReviewError('Dampak dan kondisi pengganti wajib diisi.');
       return;
@@ -112,7 +159,9 @@ export function Approvals() {
       action,
       revision: target.revision,
       note: note.trim(),
-      ...(action === 'START_REVIEW' ? {} : facts),
+      ...(checker && (['UPDATE_REVIEW', 'VERIFY'].includes(action) || dirty)
+        ? facts
+        : {}),
     };
     confirmDialog({
       header: labels[action],
@@ -137,8 +186,8 @@ export function Approvals() {
           );
           setDetail({ ...target, ...data.data, history: undefined });
           setFacts({
-            impact: data.data.impact,
-            substitute: data.data.substitute,
+            impactRuleId: data.data.impactRuleId,
+            substituteRuleId: data.data.substituteRuleId,
           });
           setNote('');
           setReload((n) => n + 1);
@@ -150,8 +199,8 @@ export function Approvals() {
             const latest = await api.get('/requests/' + target.id);
             setDetail(latest.data.data);
             setFacts({
-              impact: latest.data.data.impact,
-              substitute: latest.data.data.substitute,
+              impactRuleId: latest.data.data.impactRuleId,
+              substituteRuleId: latest.data.data.substituteRuleId,
             });
           } catch {
             toast.current.show({
@@ -184,6 +233,16 @@ export function Approvals() {
         <div>
           <span className="eyebrow muted">PEMERIKSAAN PERMOHONAN</span>
           <h1>Approval &amp; Koreksi</h1>
+          <Tag
+            value={
+              checker
+                ? 'Tahap Checker'
+                : approver
+                  ? 'Tahap Approver'
+                  : 'Hanya melihat'
+            }
+            severity="info"
+          />
           <p className="muted">
             Periksa fakta kebutuhan dan tindak lanjuti permohonan yang telah
             diajukan.
@@ -331,13 +390,15 @@ export function Approvals() {
               <h2>{detail.name}</h2>
               <RequestStatus status={detail.status} />
             </div>
-            <RequestDetails item={detail} showHistory={false} />
+            <RequestDetails item={detail} showHistory={false} showRatings />
             <section className="approval-actions">
-              <h3>Pemeriksaan dan keputusan</h3>
-              <p className="muted">
-                Perubahan dampak dan kondisi pengganti dicatat atas nama
-                pemeriksa. Persetujuan tidak otomatis mencairkan dana.
-              </p>
+              <h3>
+                {checker
+                  ? 'Pemeriksaan Checker'
+                  : approver
+                    ? 'Keputusan Approver'
+                    : 'Tindak lanjut'}
+              </h3>
               {reviewError && <Message severity="error" text={reviewError} />}
               <div className="flex justify-end mb-3">
                 <Button
@@ -348,7 +409,7 @@ export function Approvals() {
                   onClick={() => open(detail)}
                 />
               </div>
-              {detail.status === 'SUBMITTED' && (
+              {checker && detail.status === 'SUBMITTED' && (
                 <Button
                   label="Mulai pemeriksaan"
                   icon="pi pi-search"
@@ -356,48 +417,43 @@ export function Approvals() {
                   onClick={() => decide('START_REVIEW')}
                 />
               )}
-              {['UNDER_REVIEW', 'VERIFIED'].includes(detail.status) && (
+              {checker &&
+                ['UNDER_REVIEW', 'VERIFIED'].includes(detail.status) && (
+                  <>
+                    <p className="muted">
+                      Checker dapat mengoreksi pilihan kriteria dan
+                      mengembalikan data kepada pemohon. Nyatakan valid untuk
+                      meneruskan ke Approver.
+                    </p>
+                    {conditionError && (
+                      <Message severity="error" text={conditionError} />
+                    )}
+                    {!detail.impactSelection && (
+                      <Message
+                        severity="info"
+                        text="Pilih kategori dampak dan pengganti sebelum menyatakan valid."
+                      />
+                    )}
+                    <ConditionFields
+                      value={facts}
+                      onChange={(key, value) =>
+                        setFacts((v) => ({ ...v, [key]: value }))
+                      }
+                      options={conditionOptions}
+                      disabled={saving || !conditionOptions}
+                      prefix="review"
+                    />
+                  </>
+                )}
+              {((checker &&
+                ['UNDER_REVIEW', 'VERIFIED'].includes(detail.status)) ||
+                (approver && detail.status === 'VERIFIED')) && (
                 <>
-                  <div className="request-form-grid">
-                    <div className="request-field">
-                      <label htmlFor="review-impact">
-                        Dampak penundaan dan alasan *
-                      </label>
-                      <InputTextarea
-                        id="review-impact"
-                        value={facts.impact}
-                        onChange={(e) =>
-                          setFacts((v) => ({ ...v, impact: e.target.value }))
-                        }
-                        rows={5}
-                        maxLength={2000}
-                        disabled={saving}
-                        autoResize
-                      />
-                    </div>
-                    <div className="request-field">
-                      <label htmlFor="review-substitute">
-                        Kondisi pengganti dan alasan *
-                      </label>
-                      <InputTextarea
-                        id="review-substitute"
-                        value={facts.substitute}
-                        onChange={(e) =>
-                          setFacts((v) => ({
-                            ...v,
-                            substitute: e.target.value,
-                          }))
-                        }
-                        rows={5}
-                        maxLength={2000}
-                        disabled={saving}
-                        autoResize
-                      />
-                    </div>
-                  </div>
                   <div className="request-field mt-4">
                     <label htmlFor="review-note">
-                      Catatan pemeriksaan / alasan keputusan *
+                      {checker
+                        ? 'Catatan pemeriksaan / koreksi *'
+                        : 'Catatan keputusan *'}
                     </label>
                     <InputTextarea
                       id="review-note"
@@ -409,69 +465,86 @@ export function Approvals() {
                       autoResize
                     />
                     <small className="muted">
-                      Catatan terlihat oleh pemohon dan tersimpan dalam riwayat.
+                      Catatan tersimpan pada riwayat dan dapat dilihat pemohon.
                     </small>
                   </div>
-                  {detail.status === 'VERIFIED' && dirty && (
-                    <Message
-                      severity="warn"
-                      text="Fakta berubah. Simpan perubahan lalu nyatakan valid kembali sebelum menyetujui."
-                    />
-                  )}
                   <div className="flex flex-wrap gap-2 mt-4">
-                    <Button
-                      label="Simpan perubahan fakta"
-                      icon="pi pi-save"
-                      outlined
-                      disabled={saving || !dirty}
-                      onClick={() => decide('UPDATE_REVIEW')}
-                    />
-                    {detail.status === 'UNDER_REVIEW' && (
-                      <Button
-                        label="Nyatakan valid"
-                        icon="pi pi-check"
-                        disabled={saving}
-                        onClick={() => decide('VERIFY')}
-                      />
+                    {checker && (
+                      <>
+                        <Button
+                          label="Simpan koreksi kriteria"
+                          icon="pi pi-save"
+                          outlined
+                          disabled={saving || !dirty || !conditionOptions}
+                          onClick={() => decide('UPDATE_REVIEW')}
+                        />
+                        <Button
+                          label="Nyatakan valid - teruskan ke Approver"
+                          icon="pi pi-check"
+                          disabled={saving || !conditionOptions}
+                          onClick={() => decide('VERIFY')}
+                        />
+                        <Button
+                          label="Kembalikan ke pemohon"
+                          icon="pi pi-undo"
+                          severity="warning"
+                          outlined
+                          disabled={saving}
+                          onClick={() => decide('RETURN')}
+                        />
+                      </>
                     )}
-                    {detail.status === 'VERIFIED' && (
-                      <Button
-                        label="Setujui"
-                        icon="pi pi-check-circle"
-                        severity="success"
-                        disabled={saving || dirty}
-                        onClick={() => decide('APPROVE')}
-                      />
+                    {approver && (
+                      <>
+                        <Message
+                          severity="info"
+                          text="Kriteria bersifat baca saja. Keputusan menggunakan data yang sudah diverifikasi Checker."
+                        />
+                        <Button
+                          label="Setujui"
+                          icon="pi pi-check-circle"
+                          severity="success"
+                          disabled={saving}
+                          onClick={() => decide('APPROVE')}
+                        />
+                        <Button
+                          label="Tolak"
+                          icon="pi pi-times"
+                          severity="danger"
+                          outlined
+                          disabled={saving}
+                          onClick={() => decide('REJECT')}
+                        />
+                      </>
                     )}
-                    <Button
-                      label="Kembalikan untuk koreksi"
-                      icon="pi pi-undo"
-                      severity="warning"
-                      outlined
-                      disabled={saving}
-                      onClick={() => decide('RETURN')}
-                    />
-                    <Button
-                      label="Tolak"
-                      icon="pi pi-times"
-                      severity="danger"
-                      outlined
-                      disabled={saving}
-                      onClick={() => decide('REJECT')}
-                    />
                   </div>
                 </>
               )}
-              {detail.status === 'RETURNED' && (
+              {approver &&
+                ['SUBMITTED', 'UNDER_REVIEW', 'RETURNED'].includes(
+                  detail.status,
+                ) && (
+                  <Message
+                    severity="info"
+                    text="Menunggu verifikasi Checker. Approver belum dapat mengambil keputusan."
+                  />
+                )}
+              {detail.status === 'RETURNED' && checker && (
                 <Message
                   severity="info"
-                  text="Menunggu pemohon memperbaiki data dan mengajukan ulang."
+                  text="Menunggu perbaikan dan pengajuan ulang oleh pemohon."
+                />
+              )}
+              {!checker && !approver && (
+                <Message
+                  severity="info"
+                  text="Hak akses ini hanya dapat membaca antrean dan riwayat."
                 />
               )}
               {['APPROVED', 'REJECTED'].includes(detail.status) && (
                 <Message
                   severity={detail.status === 'APPROVED' ? 'success' : 'info'}
-                  text="Keputusan sudah dicatat. Permohonan ini terkunci."
+                  text="Keputusan final sudah dicatat dan data terkunci."
                 />
               )}
             </section>

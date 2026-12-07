@@ -28,6 +28,8 @@ function ruleIssues(code, data) {
       if (ids.has(rule.id)) add(['rules', i, 'id'], 'ID aturan berulang.');
       ids.add(rule.id);
     }
+    if (range && rule.active === false)
+      add(['rules', i, 'active'], 'Rentang nominal/waktu harus aktif.');
     if (!range) {
       if (rule.lowerBound !== null || rule.upperBound !== null)
         add(
