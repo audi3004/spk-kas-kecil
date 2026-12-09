@@ -44,23 +44,7 @@ const definitions = [
     icon: 'pi pi-list-check',
     roles: ['ADMINISTRATOR'],
     description:
-      'Atur rating nominal, dampak penundaan, ketiadaan pengganti, dan waktu.',
-  },
-  {
-    path: '/master/kondisi-penilaian',
-    label: 'Master Dampak & Pengganti',
-    icon: 'pi pi-list-check',
-    roles: ['ADMINISTRATOR'],
-    description:
-      'Pilihan dampak dan kondisi pengganti, keterangan, rating 1-5 dan status aktif.',
-  },
-  {
-    path: '/master/jenis-transaksi',
-    label: 'Master Jenis Transaksi',
-    icon: 'pi pi-tags',
-    roles: ['ADMINISTRATOR'],
-    description:
-      'Jenis transaksi per bagian, contoh penggunaan, dan tingkat kepentingan.',
+      'Atur rating C1-C5: jenis transaksi, waktu, dampak, nominal, dan kondisi pengganti dalam satu halaman.',
   },
   {
     path: '/master/divisi-bagian',
@@ -84,8 +68,6 @@ const routeKeys = {
   '/prioritas-pengajuan': 'priorities',
   '/kriteria-bobot': 'weights',
   '/pengaturan/rating-kriteria': 'ratings',
-  '/master/kondisi-penilaian': 'conditions',
-  '/master/jenis-transaksi': 'transactionTypes',
   '/master/divisi-bagian': 'divisions',
   '/master/pengguna': 'users',
 };

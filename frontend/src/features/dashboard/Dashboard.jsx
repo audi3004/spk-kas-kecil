@@ -584,11 +584,7 @@ export function Dashboard() {
                 <p>
                   <Link
                     className="dashboard-link"
-                    to={
-                      can('ratings')
-                        ? '/pengaturan/rating-kriteria'
-                        : '/master/kondisi-penilaian'
-                    }
+                    to="/pengaturan/rating-kriteria"
                   >
                     Periksa aturan <i className="pi pi-arrow-right" />
                   </Link>

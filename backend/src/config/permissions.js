@@ -5,8 +5,6 @@ const catalog = [
   ['priorities', 'Prioritas Pengajuan', 'workspace'],
   ['weights', 'Kriteria & Bobot', 'master'],
   ['ratings', 'Aturan Rating Kriteria', 'master'],
-  ['conditions', 'Master Dampak & Pengganti', 'master'],
-  ['transactionTypes', 'Master Jenis Transaksi', 'master'],
   ['divisions', 'Master Divisi/Bagian', 'master'],
   ['users', 'Pengguna', 'administrator'],
   ['roles', 'Master Hak Akses', 'administrator'],

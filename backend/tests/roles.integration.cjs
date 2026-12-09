@@ -32,6 +32,10 @@ test('MariaDB HTTP: hak akses dinamis, pembatasan menu, kondisi, sesi dan protek
       require('../src/services/divisionService').createDivisionService(
         require('../src/repositories/divisionRepository'),
       ),
+    transactionTypeService:
+      require('../src/services/transactionTypeService').createTransactionTypeService(
+        require('../src/repositories/transactionTypeRepository'),
+      ),
     ratingCriterionService:
       require('../src/services/ratingCriterionService').createRatingCriterionService(
         require('../src/repositories/ratingCriterionRepository'),
@@ -128,6 +132,10 @@ test('MariaDB HTTP: hak akses dinamis, pembatasan menu, kondisi, sesi dan protek
     assert.deepEqual(res.body.data.user.menuKeys, ['dashboard', 'requests']);
     assert.equal(res.body.data.user.roleName, role.name);
     assert.equal((await call('get', '/divisions', userToken)).status, 403);
+    assert.equal(
+      (await call('get', '/transaction-types', userToken)).status,
+      403,
+    );
     assert.equal((await call('get', '/users', userToken)).status, 403);
     assert.equal(
       (await call('get', '/requests?scope=all', userToken)).status,
@@ -174,7 +182,7 @@ test('MariaDB HTTP: hak akses dinamis, pembatasan menu, kondisi, sesi dan protek
       404,
     );
     await update({
-      menuKeys: ['dashboard', 'requests', 'divisions', 'conditions'],
+      menuKeys: ['dashboard', 'requests', 'divisions', 'ratings'],
       requestScope: 'ALL',
       approvalStage: 'CHECKER',
     });
@@ -189,15 +197,19 @@ test('MariaDB HTTP: hak akses dinamis, pembatasan menu, kondisi, sesi dan protek
     assert.equal(res.status, 200);
     assert.deepEqual(
       res.body.data.map((r) => r.code),
-      ['C3', 'C5'],
+      ['C2', 'C3', 'C4', 'C5'],
     );
     assert.equal(
       (await call('get', '/rating-criteria/C4', userToken)).status,
-      403,
+      200,
     );
     assert.equal(
       (await call('put', '/rating-criteria/C2', userToken).send({})).status,
-      403,
+      422,
+    );
+    assert.equal(
+      (await call('get', '/transaction-types', userToken)).status,
+      200,
     );
     const revision = role.revision;
     await update({
@@ -216,6 +228,10 @@ test('MariaDB HTTP: hak akses dinamis, pembatasan menu, kondisi, sesi dan protek
     );
     await signIn();
     assert.equal((await call('get', '/divisions', userToken)).status, 403);
+    assert.equal(
+      (await call('get', '/transaction-types', userToken)).status,
+      403,
+    );
     assert.equal((await call('get', '/roles', userToken)).status, 200);
     assert.equal((await call('get', '/users', userToken)).status, 200);
     assert.equal(

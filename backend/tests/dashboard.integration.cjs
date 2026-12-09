@@ -178,8 +178,8 @@ test('MariaDB HTTP: dashboard scope, nominal presisi, tanggal Jakarta, antrean d
     assert.deepEqual(checker.readiness, {});
     await Role.create({
       code: roleCode,
-      name: 'Dashboard conditions only',
-      menuKeys: ['dashboard', 'conditions'],
+      name: 'Dashboard ratings only',
+      menuKeys: ['dashboard', 'ratings'],
       requestScope: 'ALL',
       canCreateRequests: false,
       approvalStage: 'NONE',
@@ -201,7 +201,7 @@ test('MariaDB HTTP: dashboard scope, nominal presisi, tanggal Jakarta, antrean d
     assert.equal(res.body.data.requests, null);
     assert.deepEqual(
       res.body.data.readiness.criteria.map((r) => r.code),
-      ['C3', 'C5'],
+      ['C2', 'C3', 'C4', 'C5'],
     );
     assert.equal(res.body.data.readiness.users, undefined);
     assert.equal(res.body.data.readiness.model, undefined);

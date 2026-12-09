@@ -45,7 +45,7 @@ npm run seed
 npm run dev
 ```
 
-Buka http://127.0.0.1:5173 dan masuk menggunakan username Superadmin dan password yang ditetapkan di .env. API http://127.0.0.1:5000/api/v1. Gunakan host 127.0.0.1 secara konsisten karena origin/cookie berbeda dengan localhost. Vite mem-proxy /api ke backend sehingga cookie same-origin. Jika port frontend berubah, sesuaikan CORS_ORIGINS. .env backend dibaca relatif terhadap folder backend, termasuk ketika dipanggil dari root.
+Buka http://localhost:5173 dan masuk menggunakan username Superadmin dan password yang ditetapkan di .env. API http://localhost:5000/api/v1. Gunakan host localhost secara konsisten untuk origin/cookie. Vite mem-proxy /api ke backend sehingga cookie same-origin. Jika port frontend berubah, sesuaikan CORS_ORIGINS. .env backend dibaca relatif terhadap folder backend, termasuk ketika dipanggil dari root.
 
 ## Perintah
 
@@ -221,8 +221,14 @@ Tab **Riwayat perhitungan** menyimpan snapshot model, aturan, data terverifikasi
 
 Jalankan `npm run migrate` untuk memperbarui Draft yang belum pernah aktif ke `buckley-tfn-centroid-v2` sesuai tabel proyek (3 Desember 2026). Jawaban tetap disimpan; hasil Draft harus dihitung ulang. Model yang pernah aktif dan snapshot prioritas tetap memakai hasil historisnya. Untuk memakai tabel baru pada model lama: Versi Draft Baru -> Hitung -> Aktifkan. Profil lama tidak dapat dipakai menghitung prioritas baru.
 
-### Reset data proyek lokal
+### Reset data transaksi dan bobot lokal
 
-`node backend/scripts/reset-project.cjs` menampilkan pratinjau. Tambahkan `--execute` untuk mereset database lokal `prikas_db` non-production. Utilitas membuat cadangan SQL lengkap di `backups/` (diabaikan Git), kemudian menghapus permohonan, riwayat, prioritas, sesi login, master, hak akses non-administrator dan pengguna non-administrator dalam satu transaksi. Akun berhak ADMINISTRATOR beserta password dan konfigurasi hak aksesnya dipertahankan, begitu juga satu Model Awal PRIKAS (Simulasi), status/hasilnya, state versi dan metadata migration/seeder. Validasi harus lolos sebelum commit. Login kembali sesudah reset. Cadangan berisi data privat dan hash password; simpan secara lokal.
+`node backend/scripts/reset-project.cjs` menampilkan pratinjau. Tambahkan `--execute` untuk mereset database lokal `prikas_db` non-production. Utilitas membuat cadangan SQL lengkap di `backups/` (diabaikan Git), lalu menghapus permohonan, audit transaksi, hasil prioritas dan sesi login dalam satu transaksi. Seluruh master, hak akses, pengguna, password dan metadata migration/seeder dipertahankan. Model bobot diganti satu Model Awal PRIKAS (Simulasi) dengan jawaban default, perhitungan TFN terbaru dan status Draft; tinjau lalu aktifkan melalui aplikasi. Nomor versi tetap meningkat.
 
-Reset tidak menghitung ulang atau mengaktifkan model bobot baru. Bila model simulasi masih memakai TFN v1, buat versi Draft baru, hitung lalu aktifkan agar menggunakan TFN terbaru. Master yang dikosongkan dapat diisi lagi melalui aplikasi; data referensi awal dapat dipulihkan memakai skrip seed spesifik sesuai kebutuhan. Hindari menjalankan seluruh seed jika ingin mempertahankan kondisi kosong setelah reset.
+Pemulihan master yang sempat terhapus dapat dilakukan dengan `--restore-masters=NAMA_CADANGAN.sql`; hanya INSERT master/role/pengguna dari cadangan di folder backups yang diproses, tanpa menjalankan DDL atau memulihkan transaksi. Data yang sudah ada tidak ditimpa. Opsi `--provision-users` menambahkan role standar yang belum ada, akun untuk role aktif non-Pemohon/non-Administrator, dan akun `pemohon_<nama_divisi>` untuk setiap divisi. Akun administrator yang ada dipertahankan. Akun lama tidak diubah passwordnya. Akun Pemohon per divisi memakai penamaan sesuai divisi; opsi ini tidak menambahkan pembatasan akses berdasarkan divisi pada aplikasi.
+
+Password awal akun baru lokal adalah `PrikasUser123!`. Daftar kredensial disimpan privat di `backups/prikas-new-accounts-*.json`. Login kembali sesudah reset. Cadangan berisi data privat dan hash password; simpan secara lokal. Opsi tambahan tetap hanya pratinjau kecuali disertai `--execute`.
+
+### Aturan Rating Kriteria dalam satu menu
+
+Menu Master Data > Aturan Rating Kriteria memuat tab C1 Jenis Transaksi, C2 Waktu/Urgensi, C3 Dampak, C4 Nominal dan C5 Ketiadaan Pengganti. CRUD jenis transaksi dan kepentingan ada di C1; master dampak/pengganti menggunakan editor aturan C3/C5 yang sama. URL lama mengarah ke tab terkait. Hak akses modul disatukan pada `ratings`; jalankan `npm run migrate` untuk memindahkan izin lama `conditions`/`transactionTypes` dan login kembali bila sesi dicabut. Izin gabungan memberi akses pengaturan seluruh C1-C5. Bobot Fuzzy AHP tetap di menu Kriteria & Bobot.

@@ -28,7 +28,6 @@ import { Placeholder, StatusPage } from '../features/Placeholder';
 import { AppLayout } from '../layouts/AppLayout';
 import { menus, canAccess, firstMenuPath } from './menu';
 import { Divisions } from '../features/master/Divisions';
-import { TransactionTypes } from '../features/master/TransactionTypes';
 import { RatingCriteria } from '../features/master/RatingCriteria';
 import { WeightModels } from '../features/weights/WeightModels';
 import { Approvals } from '../features/requests/Approvals';
@@ -62,12 +61,8 @@ function RolePage({ menu }) {
       <Approvals />
     ) : menu.path === '/master/divisi-bagian' ? (
       <Divisions />
-    ) : menu.path === '/master/jenis-transaksi' ? (
-      <TransactionTypes />
-    ) : menu.path === '/master/kondisi-penilaian' ? (
-      <RatingCriteria key="conditions" conditionsOnly />
     ) : menu.path === '/pengaturan/rating-kriteria' ? (
-      <RatingCriteria key="all-ratings" />
+      <RatingCriteria />
     ) : menu.path === '/kriteria-bobot' ? (
       <WeightModels />
     ) : menu.path === '/administrator/hak-akses' ? (
@@ -112,6 +107,24 @@ export function App() {
             <Route
               path="/monitoring-pengajuan"
               element={<Navigate to="/pengajuan-saya" replace />}
+            />
+            <Route
+              path="/master/jenis-transaksi"
+              element={
+                <Navigate
+                  to="/pengaturan/rating-kriteria?kriteria=C1"
+                  replace
+                />
+              }
+            />
+            <Route
+              path="/master/kondisi-penilaian"
+              element={
+                <Navigate
+                  to="/pengaturan/rating-kriteria?kriteria=C3"
+                  replace
+                />
+              }
             />
             {menus.map((menu) => (
               <Route

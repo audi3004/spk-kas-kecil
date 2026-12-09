@@ -20,7 +20,7 @@ const schema = z.object({
   JWT_AUDIENCE: z.string().default('spk-web'),
   ACCESS_TTL_SECONDS: z.coerce.number().int().min(30).max(1800).default(600),
   REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
-  CORS_ORIGINS: z.string().default('http://127.0.0.1:5173'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')

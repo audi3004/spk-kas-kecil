@@ -177,3 +177,11 @@ Pengujian meliputi perhitungan manual 84%/52%, seri 1/1/3, batas nominal/hari, k
 - Profil Buckley v2 memakai sembilan TFN persis dari pemilik proyek, termasuk upper 10/11; reciprocal tetap (1/u,1/m,1/l).
 - Migration hanya meningkatkan Draft yang belum pernah aktif, mempertahankan jawaban dan menghapus cache hasil; model historis dan snapshot peringkat tetap utuh.
 - Referensi skala frontend mengikuti profil hasil model, dan model historis perlu disalin sebelum menggunakan skala terbaru. Dokumentasi langkah kode dan contoh numerik diperbarui.
+
+## 9 Desember 2026 - Koreksi cakupan reset
+
+Master yang terhapus pada reset sebelumnya dipulihkan dari cadangan 7 Desember: divisi, tingkat kepentingan, jenis transaksi, kriteria/rating, hak akses dan pengguna. Reset selanjutnya hanya menghapus transaksi/audit/prioritas/sesi serta mengembalikan bobot simulasi TFN v2 berstatus Draft. Ditambahkan akun Keuangan dan enam akun Pemohon dengan nama masing-masing divisi. Akun/password lama tetap dipertahankan. Utilitas menyediakan pratinjau, backup SQL, transaksi dan verifikasi master tidak berubah.
+
+## 9 Desember 2026 - Pengaturan rating terpadu dan origin localhost
+
+Aturan rating C1-C5 digabung dalam satu menu bertab; jenis transaksi berada pada C1 dan dampak/pengganti pada C3/C5. URL lama dialihkan, izin role disatukan menjadi ratings, dan dashboard memakai tautan yang sama. Data master dan bobot aktif tidak diubah. Origin development CORS ditetapkan http://localhost:5173 dan Vite menggunakan host localhost dengan port 5173 tetap.

@@ -1,33 +1,78 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
-const { db } = require('../src/models');
+const { randomUUID } = require('node:crypto');
+const bcrypt = require('bcrypt');
+const { db, Role, User, WeightModel } = require('../src/models');
 const env = require('../src/config/env');
 const { DEFAULT_PRESET } = require('../src/domain/defaultWeightModel');
+const {
+  METHOD,
+  selectedCriteria,
+  calculate,
+} = require('../src/domain/fuzzyAhp');
+const { defaults } = require('../src/config/permissions');
+const { backupDatabase } = require('./database-backup.cjs');
 const clearedTables = [
   'priority_batches',
   'request_events',
   'requests',
   'refresh_sessions',
-  'transaction_types',
+];
+const masterTables = [
+  'roles',
+  'users',
   'divisions',
-  'rating_rules',
-  'rating_criteria',
   'importance_levels',
+  'transaction_types',
+  'rating_criteria',
+  'rating_rules',
 ];
 const expectedTables = [
   ...clearedTables,
-  'users',
-  'roles',
+  ...masterTables,
   'weight_models',
   'weight_model_state',
   'sequelizemeta',
   'sequelizedata',
 ];
 const quote = (name) => db.getQueryInterface().quoteIdentifier(name);
+const stable = (rows) => rows.map((row) => JSON.stringify(row)).sort();
+function restoreStatements(filename) {
+  const backupDir = path.resolve(__dirname, '../../backups');
+  const resolved = path.resolve(backupDir, filename);
+  if (path.dirname(resolved) !== backupDir || !resolved.endsWith('.sql'))
+    throw new Error('Cadangan harus berupa file SQL di folder backups.');
+  const lines = fs.readFileSync(resolved, 'utf8').split(/\r?\n/);
+  const statements = [];
+  for (const table of masterTables) {
+    for (const line of lines.filter((value) =>
+      value.startsWith(`INSERT INTO ${quote(table)} `),
+    )) {
+      // Hanya INSERT hex/NULL buatan utilitas backup. DDL dan data transaksi tidak dieksekusi.
+      const match = line.match(
+        /^INSERT INTO `[a-z_]+` \((`[a-z_]+`(?:,`[a-z_]+`)*)\) VALUES \(((?:UNHEX\('[0-9A-F]*'\)|NULL)(?:,(?:UNHEX\('[0-9A-F]*'\)|NULL))*)\);$/,
+      );
+      if (!match) throw new Error('Format INSERT cadangan tidak didukung.');
+      const firstColumn = match[1].split(',')[0];
+      statements.push(
+        line.slice(0, -1) +
+          ` ON DUPLICATE KEY UPDATE ${firstColumn} = ${firstColumn}`,
+      );
+    }
+  }
+  if (!statements.length) throw new Error('Cadangan tidak berisi master.');
+  return statements;
+}
 async function main() {
   const execute = process.argv.includes('--execute');
+  const provision = process.argv.includes('--provision-users');
+  const restoreArg = process.argv.find((arg) =>
+    arg.startsWith('--restore-masters='),
+  );
+  const restore = restoreArg
+    ? restoreStatements(restoreArg.slice('--restore-masters='.length))
+    : [];
   if (
     env.NODE_ENV === 'production' ||
     env.DB_NAME !== 'prikas_db' ||
@@ -36,6 +81,7 @@ async function main() {
     throw new Error(
       'Reset dibatasi untuk database lokal prikas_db non-production.',
     );
+  const newAccounts = [];
   await db.transaction(async (transaction) => {
     const query = (sql, replacements = {}) =>
       db.query(sql, { transaction, replacements });
@@ -44,155 +90,206 @@ async function main() {
     assert.deepEqual(
       tables,
       [...expectedTables].sort(),
-      'Ada perubahan tabel. Tinjau ulang cakupan reset.',
+      'Ada perubahan tabel; tinjau cakupan reset.',
     );
     await query('SELECT * FROM weight_model_state FOR UPDATE');
     const rows = {};
     for (const table of tables)
       [rows[table]] = await query(`SELECT * FROM ${quote(table)} FOR UPDATE`);
-    const admins = rows.users.filter(
-      (row) => row.role_code === 'ADMINISTRATOR',
-    );
-    if (!admins.some((row) => row.username === 'Superadmin' && row.active))
+    if (
+      !rows.users.some(
+        (row) =>
+          row.username === 'Superadmin' &&
+          row.role_code === 'ADMINISTRATOR' &&
+          row.active,
+      )
+    )
       throw new Error('Superadmin aktif harus tersedia.');
-    const simulations = rows.weight_models.filter(
-      (row) =>
-        row.name === DEFAULT_PRESET.name ||
-        row.id === '1ca1fc50-b921-4e1f-a5ec-9d6c8a2bca4e',
-    );
-    if (simulations.length !== 1 || simulations[0].parent_id)
-      throw new Error(
-        'Harus ada satu model simulasi tanpa parent; reset dibatalkan.',
-      );
-    const model = simulations[0];
-    const adminIds = admins.map((row) => row.id);
     console.log(
       JSON.stringify(
         {
           database: env.DB_NAME,
           execute,
-          before: Object.fromEntries(tables.map((t) => [t, rows[t].length])),
-          preservedAdministrators: admins.map((row) => row.username),
-          preservedModel: {
-            id: model.id,
-            name: model.name,
-            status: model.status,
-            method: model.method_version,
-          },
+          before: Object.fromEntries(
+            tables.map((table) => [table, rows[table].length]),
+          ),
+          preserved: masterTables,
+          restoredMasterRows: restore.length,
+          provisionUsers: provision,
+          defaultMethod: METHOD.id,
+          defaultStatus: 'DRAFT',
         },
         null,
         2,
       ),
     );
     if (!execute) return;
-    // Snapshot SQL memakai representasi hex agar tipe JSON, nominal dan teks tetap utuh.
-    const dump = [
-      '-- PRIKAS: cadangan privat sebelum reset; jangan commit ke git.',
-      'SET NAMES utf8mb4;',
-      "SET time_zone = '+00:00';",
-      'SET FOREIGN_KEY_CHECKS=0;',
-    ];
-    for (const table of tables) {
-      const [ddl] = await query(`SHOW CREATE TABLE ${quote(table)}`);
-      dump.push(
-        `DROP TABLE IF EXISTS ${quote(table)};`,
-        Object.values(ddl[0])[1] + ';',
+    await backupDatabase(query, tables, rows, quote);
+    for (const statement of restore) await query(statement);
+    // Hak akses lama dipulihkan apa adanya; tambahkan role standar hanya bila belum ada.
+    if (provision) {
+      for (const [code, name] of [
+        ['ADMINISTRATOR', 'Administrator'],
+        ['KEUANGAN', 'Keuangan'],
+        ['PEMOHON', 'Pemohon'],
+      ]) {
+        await Role.findOrCreate({
+          where: { code },
+          defaults: { code, name, ...defaults(code) },
+          transaction,
+        });
+      }
+      const [divisions] = await query(
+        'SELECT id, name FROM divisions ORDER BY name',
       );
-      const [columns] = await query(`SHOW COLUMNS FROM ${quote(table)}`);
-      const names = columns.map((c) => c.Field);
-      const [encoded] = await query(
-        `SELECT ${names.map((c) => `HEX(CAST(${quote(c)} AS BINARY)) AS ${quote(c)}`).join(',')} FROM ${quote(table)}`,
+      const [roles] = await query(
+        'SELECT code, name FROM roles WHERE active = 1 ORDER BY code',
       );
-      assert.equal(encoded.length, rows[table].length);
-      for (const row of encoded)
-        dump.push(
-          `INSERT INTO ${quote(table)} (${names.map(quote).join(',')}) VALUES (${names.map((c) => (row[c] === null ? 'NULL' : `UNHEX('${row[c]}')`)).join(',')});`,
+      const password = 'PrikasUser123!';
+      const hash = await bcrypt.hash(password, 12);
+      const ensureAccount = async (username, name, roleCode) => {
+        const [user, created] = await User.findOrCreate({
+          where: { username },
+          defaults: {
+            id: randomUUID(),
+            username,
+            name,
+            roleCode,
+            passwordHash: hash,
+            active: true,
+          },
+          transaction,
+        });
+        if (user.roleCode !== roleCode || !user.active)
+          throw new Error(
+            `Username ${username} sudah digunakan akun dengan role/status berbeda.`,
+          );
+        if (created)
+          newAccounts.push({ username, name, role: roleCode, password });
+      };
+      for (const role of roles) {
+        if (role.code === 'ADMINISTRATOR' || role.code === 'PEMOHON') continue;
+        await ensureAccount(role.code.toLowerCase(), role.name, role.code);
+      }
+      for (const division of divisions) {
+        const slug = division.name
+          .normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_|_$/g, '');
+        if (!slug || slug.length > 42)
+          throw new Error('Nama divisi perlu username manual.');
+        await ensureAccount(
+          'pemohon_' + slug,
+          'Pemohon ' + division.name,
+          'PEMOHON',
         );
+      }
     }
-    dump.push('SET FOREIGN_KEY_CHECKS=1;');
-    const backupDir = path.resolve(__dirname, '../../backups');
-    fs.mkdirSync(backupDir, { recursive: true });
-    const backupPath = path.join(
-      backupDir,
-      `prikas-before-reset-${new Date().toISOString().replace(/[:.]/g, '-')}.sql`,
-    );
-    const contents = dump.join('\n') + '\n';
-    fs.writeFileSync(backupPath, contents, { flag: 'wx', mode: 0o600 });
-    assert.equal(fs.readFileSync(backupPath, 'utf8'), contents);
-    console.log('Backup:', backupPath);
-    console.log('SHA256:', createHash('sha256').update(contents).digest('hex'));
+    const preserved = {};
+    for (const table of masterTables)
+      [preserved[table]] = await query(`SELECT * FROM ${quote(table)}`);
     for (const table of clearedTables)
       await query(`DELETE FROM ${quote(table)}`);
     await query('UPDATE weight_model_state SET active_model_id = NULL');
-    // Lepaskan relasi parent model yang akan dibuang, tanpa mengubah model simulasi.
-    await query('UPDATE weight_models SET parent_id = NULL WHERE id <> :id', {
-      id: model.id,
-    });
-    await query('DELETE FROM weight_models WHERE id <> :id', { id: model.id });
-    await query(
-      'UPDATE weight_models SET created_by = NULL WHERE created_by NOT IN (:admins)',
-      { admins: adminIds },
+    await query('UPDATE weight_models SET parent_id = NULL');
+    await query('DELETE FROM weight_models');
+    const result = calculate(
+      DEFAULT_PRESET.criteriaCodes,
+      DEFAULT_PRESET.answers,
     );
-    await query(
-      'UPDATE weight_models SET updated_by = NULL WHERE updated_by NOT IN (:admins)',
-      { admins: adminIds },
+    assert.equal(result.consistency.consistent, true);
+    const state = rows.weight_model_state[0];
+    assert.ok(state, 'State model belum tersedia.');
+    const version = Math.max(
+      state.next_version,
+      ...rows.weight_models.map((model) => model.version + 1),
     );
-    await query('DELETE FROM users WHERE role_code <> :role', {
-      role: 'ADMINISTRATOR',
-    });
-    await query('DELETE FROM roles WHERE code <> :role', {
-      role: 'ADMINISTRATOR',
-    });
-    await query(
-      'UPDATE weight_model_state SET active_model_id = :active, next_version = :next WHERE id = 1',
+    await WeightModel.create(
       {
-        active: model.status === 'ACTIVE' ? model.id : null,
-        next: Math.max(
-          rows.weight_model_state[0].next_version,
-          model.version + 1,
-        ),
+        id: '1ca1fc50-b921-4e1f-a5ec-9d6c8a2bca4e',
+        version,
+        name: DEFAULT_PRESET.name,
+        status: 'DRAFT',
+        revision: 0,
+        methodVersion: METHOD.id,
+        criteria: selectedCriteria(DEFAULT_PRESET.criteriaCodes),
+        answers: DEFAULT_PRESET.answers,
+        result,
+        parentId: null,
+        publishedAt: null,
+        activatedAt: null,
+        deactivatedAt: null,
+        createdBy: null,
+        updatedBy: null,
       },
+      { transaction },
     );
+    await query('UPDATE weight_model_state SET next_version=:next WHERE id=1', {
+      next: version + 1,
+    });
     for (const table of clearedTables) {
       const [count] = await query(
         `SELECT COUNT(*) AS total FROM ${quote(table)}`,
       );
       assert.equal(Number(count[0].total), 0, table);
     }
-    const [remainingAdmins] = await query('SELECT * FROM users');
-    assert.deepEqual(
-      remainingAdmins.sort((a, b) => a.id.localeCompare(b.id)),
-      admins.sort((a, b) => a.id.localeCompare(b.id)),
-      'Data administrator berubah.',
-    );
-    const [remainingModels] = await query('SELECT * FROM weight_models');
-    assert.equal(remainingModels.length, 1);
-    for (const key of [
-      'criteria',
-      'answers',
-      'result',
-      'status',
-      'method_version',
-      'version',
-    ])
+    for (const table of masterTables) {
+      const [after] = await query(`SELECT * FROM ${quote(table)}`);
       assert.deepEqual(
-        remainingModels[0][key],
-        model[key],
-        `Model simulasi berubah: ${key}`,
+        stable(after),
+        stable(preserved[table]),
+        `Master berubah saat reset: ${table}`,
       );
+      for (const original of rows[table])
+        assert.ok(
+          after.some(
+            (value) => JSON.stringify(value) === JSON.stringify(original),
+          ),
+          `Master sebelumnya tertimpa: ${table}`,
+        );
+    }
     for (const table of ['sequelizemeta', 'sequelizedata']) {
-      const [metadata] = await query(`SELECT * FROM ${quote(table)}`);
-      assert.deepEqual(metadata, rows[table]);
+      const [after] = await query(`SELECT * FROM ${quote(table)}`);
+      assert.deepEqual(stable(after), stable(rows[table]));
+    }
+    const models = await WeightModel.findAll({ transaction });
+    assert.equal(models.length, 1);
+    assert.deepEqual(models[0].answers, DEFAULT_PRESET.answers);
+    assert.equal(models[0].methodVersion, METHOD.id);
+    if (newAccounts.length) {
+      const credentialsPath = path.resolve(
+        __dirname,
+        '../../backups',
+        `prikas-new-accounts-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
+      );
+      fs.writeFileSync(
+        credentialsPath,
+        JSON.stringify(newAccounts, null, 2) + '\n',
+        { flag: 'wx', mode: 0o600 },
+      );
+      console.log(
+        'Kredensial akun baru (berlaku setelah commit):',
+        credentialsPath,
+      );
     }
     console.log(
-      'Validasi lolos: data proyek kosong; administrator, bobot simulasi dan metadata migration tetap tersimpan.',
+      'Validasi lolos: transaksi kosong, semua master/akun dipertahankan, bobot default TFN v2 Draft.',
     );
   });
   console.log(
     execute
-      ? 'Reset selesai. Semua sesi login dicabut; login kembali.'
-      : 'Pratinjau selesai. Tidak ada data yang diubah.',
+      ? 'Reset selesai. Login kembali; bobot default perlu ditinjau dan diaktifkan.'
+      : 'Pratinjau selesai; tidak ada data diubah.',
   );
+  if (execute)
+    console.log(
+      'Akun baru:',
+      JSON.stringify(
+        newAccounts.map(({ username, role }) => ({ username, role })),
+      ),
+    );
 }
 main()
   .catch((error) => {

@@ -29,8 +29,6 @@ module.exports = [
       'Prioritas Pengajuan',
       'Kriteria & Bobot',
       'Aturan Rating Kriteria',
-      'Master Dampak & Pengganti',
-      'Master Jenis Transaksi',
       'Master Divisi/Bagian',
       'Pengguna & Hak Akses',
     ],

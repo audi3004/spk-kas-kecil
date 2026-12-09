@@ -99,9 +99,10 @@ function createDashboardService(repo, now = () => new Date()) {
         }
         const readiness = await repo.readiness(
           Object.fromEntries(
-            ['weights', 'ratings', 'conditions', 'users', 'roles'].map(
-              (key) => [key, hasMenu(user, key)],
-            ),
+            ['weights', 'ratings', 'users', 'roles'].map((key) => [
+              key,
+              hasMenu(user, key),
+            ]),
           ),
           transaction,
         );

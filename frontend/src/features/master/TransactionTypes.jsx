@@ -17,7 +17,7 @@ const blank = {
   importanceScore: null,
   example: '',
 };
-export function TransactionTypes() {
+export function TransactionTypes({ embedded = false }) {
   const [query, setQuery] = useState({
     page: 1,
     pageSize: 10,
@@ -201,8 +201,12 @@ export function TransactionTypes() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow muted">MASTER DATA</span>
-          <h1>Master Jenis Transaksi</h1>
+          {!embedded && <span className="eyebrow muted">MASTER DATA</span>}
+          {embedded ? (
+            <h2>C1 - Kepentingan Jenis Transaksi</h2>
+          ) : (
+            <h1>Master Jenis Transaksi</h1>
+          )}
           <p className="muted">
             Kelola jenis kebutuhan kas kecil per bagian dan tingkat
             kepentingannya.

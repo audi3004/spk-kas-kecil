@@ -72,8 +72,8 @@ module.exports = {
       );
       result.model = rows[0] || null;
     }
-    if (permissions.ratings || permissions.conditions) {
-      const codes = permissions.ratings ? "'C2','C3','C4','C5'" : "'C3','C5'";
+    if (permissions.ratings) {
+      const codes = "'C2','C3','C4','C5'";
       result.criteria = await read(
         `SELECT c.code,c.name,COUNT(r.id) AS total,COALESCE(SUM(r.active=1),0) AS activeCount FROM rating_criteria c LEFT JOIN rating_rules r ON r.criterion_code=c.code WHERE c.code IN (${codes}) GROUP BY c.code,c.name ORDER BY c.code`,
       );

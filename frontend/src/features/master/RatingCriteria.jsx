@@ -1,3 +1,6 @@
+import { useSearchParams } from 'react-router-dom';
+import { TabView, TabPanel } from 'primereact/tabview';
+import { TransactionTypes } from './TransactionTypes';
 import { Checkbox } from 'primereact/checkbox';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'primereact/button';
@@ -33,9 +36,19 @@ const edit = (row) => ({
     upperBound: rule.upperBound ?? '',
   })),
 });
-export function RatingCriteria({ conditionsOnly = false }) {
+const tabs = [
+  { code: 'C1', label: 'C1 - Jenis Transaksi' },
+  { code: 'C2', label: 'C2 - Waktu / Urgensi' },
+  { code: 'C3', label: 'C3 - Dampak' },
+  { code: 'C4', label: 'C4 - Nominal' },
+  { code: 'C5', label: 'C5 - Ketiadaan Pengganti' },
+];
+export function RatingCriteria() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const code = tabs.some((tab) => tab.code === searchParams.get('kriteria'))
+    ? searchParams.get('kriteria')
+    : 'C1';
   const [items, setItems] = useState([]),
-    [code, setCode] = useState(conditionsOnly ? 'C3' : 'C4'),
     [draft, setDraft] = useState(null),
     [dirty, setDirty] = useState(false),
     [loading, setLoading] = useState(true),
@@ -45,6 +58,13 @@ export function RatingCriteria({ conditionsOnly = false }) {
     [revision, setRevision] = useState(0);
   const toast = useRef(null);
   useEffect(() => {
+    if (code === 'C1') {
+      setLoading(false);
+      setDraft(null);
+      setDirty(false);
+      setError('');
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setDraft(null);
@@ -55,9 +75,9 @@ export function RatingCriteria({ conditionsOnly = false }) {
       .then(({ data }) => {
         if (controller.signal.aborted) return;
         setItems(data.data);
-        setDraft(
-          edit(data.data.find((row) => row.code === code) || data.data[0]),
-        );
+        const selected = data.data.find((row) => row.code === code);
+        setDraft(selected ? edit(selected) : null);
+        if (!selected) setError('Pengaturan kriteria belum tersedia.');
         setDirty(false);
       })
       .catch((e) => {
@@ -76,6 +96,7 @@ export function RatingCriteria({ conditionsOnly = false }) {
       return;
     }
     confirmDialog({
+      group: 'rating-editor',
       header: 'Perubahan belum disimpan',
       message: 'Abaikan perubahan yang belum disimpan?',
       acceptLabel: 'Abaikan perubahan',
@@ -160,48 +181,8 @@ export function RatingCriteria({ conditionsOnly = false }) {
       setSaving(false);
     }
   }
-  return (
+  const editor = (
     <>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow muted">KONFIGURASI PENILAIAN</span>
-          <h1>
-            {conditionsOnly
-              ? 'Master Dampak & Pengganti'
-              : 'Aturan Rating Kriteria'}
-          </h1>
-          <p className="muted">
-            Atur nama kondisi, keterangan dan rating. Kondisi C3/C5 yang aktif
-            menjadi pilihan pada Permohonan dan Approval. Bobot Fuzzy AHP
-            dikelola terpisah di Kriteria &amp; Bobot.
-          </p>
-        </div>
-        <Button
-          label="Muat ulang"
-          icon="pi pi-refresh"
-          outlined
-          disabled={loading || saving}
-          onClick={() => confirmDiscard(() => setRevision((v) => v + 1))}
-        />
-      </div>
-      <div className="rating-tabs" role="group" aria-label="Pilih kriteria">
-        {[
-          ['C4', 'Nominal'],
-          ['C3', 'Dampak'],
-          ['C5', 'Ketiadaan Pengganti'],
-          ['C2', 'Waktu / Urgensi'],
-        ]
-          .filter(([key]) => !conditionsOnly || ['C3', 'C5'].includes(key))
-          .map(([key, label]) => (
-            <Button
-              key={key}
-              label={label}
-              outlined={code !== key}
-              onClick={() => confirmDiscard(() => setCode(key))}
-              disabled={saving || loading}
-            />
-          ))}
-      </div>
       {loading && (
         <p role="status" className="muted">
           Memuat pengaturan...
@@ -450,15 +431,54 @@ export function RatingCriteria({ conditionsOnly = false }) {
           </div>
         </form>
       )}
+    </>
+  );
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow muted">KONFIGURASI PENILAIAN</span>
+          <h1>Aturan Rating Kriteria</h1>
+          <p className="muted">
+            Kelola rating C1-C5 melalui tab di bawah. Jenis transaksi dan
+            kepentingannya ada di C1; pilihan dampak dan pengganti ada di C3/C5.
+            Bobot Fuzzy AHP dikelola di Kriteria &amp; Bobot.
+          </p>
+        </div>
+        <Button
+          label="Muat ulang"
+          icon="pi pi-refresh"
+          outlined
+          disabled={code === 'C1' || loading || saving}
+          onClick={() => confirmDiscard(() => setRevision((v) => v + 1))}
+        />
+      </div>
+      <TabView
+        activeIndex={tabs.findIndex((tab) => tab.code === code)}
+        onTabChange={(event) =>
+          confirmDiscard(() => {
+            setDirty(false);
+            setSearchParams({ kriteria: tabs[event.index].code });
+          })
+        }
+        scrollable
+      >
+        {tabs.map((tab) => (
+          <TabPanel key={tab.code} header={tab.label} disabled={saving}>
+            {tab.code === code &&
+              (code === 'C1' ? <TransactionTypes embedded /> : editor)}
+          </TabPanel>
+        ))}
+      </TabView>
       <div className="info-note">
         <i className="pi pi-info-circle" />
         <p>
-          Kepentingan jenis transaksi (C1) diatur pada Master Jenis Transaksi.
-          Pengaturan di halaman ini belum menghasilkan skor, peringkat, atau
-          persetujuan pengajuan.
+          Rating setiap kriteria memakai skala 1-5. Kondisi C3/C5 yang aktif
+          menjadi pilihan pada Permohonan dan Approval. Perubahan master tidak
+          mengubah snapshot hasil prioritas yang sudah disimpan.
         </p>
       </div>
-      <ConfirmDialog />
+      <ConfirmDialog group="rating-editor" />
       <Toast ref={toast} />
     </>
   );

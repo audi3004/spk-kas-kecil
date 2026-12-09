@@ -38,3 +38,14 @@ it('mengarah ke menu yang benar setelah profil tersedia termasuk role tanpa dash
   ).toBe(false);
   expect(roleName({ role: 'CUSTOM', roleName: 'Operator' })).toBe('Operator');
 });
+
+it('rating C1-C5 memakai satu menu tanpa menu master duplikat', () => {
+  const rating = menus.filter((menu) => menu.key === 'ratings');
+  expect(rating).toHaveLength(1);
+  expect(firstMenuPath({ menuKeys: ['ratings'] })).toBe(
+    '/pengaturan/rating-kriteria',
+  );
+  expect(
+    menus.some((menu) => ['conditions', 'transactionTypes'].includes(menu.key)),
+  ).toBe(false);
+});

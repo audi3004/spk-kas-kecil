@@ -53,3 +53,24 @@ it('memisahkan checker dan approver tanpa pengecualian koreksi untuk administrat
     }).success,
   ).toBe(false);
 });
+
+it('izin ratings membuka satu modul C1-C5; kunci menu lama tidak ditawarkan', () => {
+  const { keys, catalog } = require('../src/config/permissions');
+  expect(keys).toContain('ratings');
+  expect(keys).not.toContain('conditions');
+  expect(keys).not.toContain('transactionTypes');
+  expect(catalog.filter((menu) => menu.key === 'ratings')).toHaveLength(1);
+  expect(
+    schemas.create.safeParse({
+      code: 'RATING_EDITOR',
+      name: 'Pengelola Rating',
+      menuKeys: ['ratings'],
+    }).success,
+  ).toBe(true);
+  expect(hasMenu({ role: 'CUSTOM', menuKeys: ['ratings'] }, 'ratings')).toBe(
+    true,
+  );
+  expect(hasMenu({ role: 'CUSTOM', menuKeys: ['dashboard'] }, 'ratings')).toBe(
+    false,
+  );
+});

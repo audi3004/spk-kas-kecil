@@ -83,13 +83,13 @@ module.exports = function routes(
   r.use(
     '/transaction-types',
     auth,
-    requireMenu('transactionTypes'),
+    requireMenu('ratings'),
     require('./transactionTypeRoutes')(transactionTypeService),
   );
   r.get(
     '/importance-levels',
     auth,
-    requireMenu('transactionTypes'),
+    requireMenu('ratings'),
     async (req, res) => {
       if (!transactionTypeService)
         throw new AppError(
@@ -103,7 +103,7 @@ module.exports = function routes(
   r.use(
     '/rating-criteria',
     auth,
-    requireMenu('ratings', 'conditions'),
+    requireMenu('ratings'),
     require('./ratingCriterionRoutes')(ratingCriterionService),
   );
   r.use(
