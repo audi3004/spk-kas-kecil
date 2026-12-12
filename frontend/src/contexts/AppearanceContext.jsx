@@ -1,3 +1,4 @@
+import { appearanceScales } from './appearanceScales';
 import { createContext, useContext, useEffect, useState } from 'react';
 import blueLight from 'primereact/resources/themes/lara-light-blue/theme.css?url';
 import blueDark from 'primereact/resources/themes/lara-dark-blue/theme.css?url';
@@ -17,7 +18,7 @@ function read() {
       mode: ['light', 'dark', 'system'].includes(p?.mode)
         ? p.mode
         : defaults.mode,
-      scale: ['small', 'normal', 'large'].includes(p?.scale)
+      scale: appearanceScales.some((option) => option.value === p?.scale)
         ? p.scale
         : defaults.scale,
     };
@@ -49,11 +50,10 @@ export function AppearanceProvider({ children }) {
     } catch {
       /* Penyimpanan dapat diblokir browser. */
     }
-    document.documentElement.style.fontSize = {
-      small: '14px',
-      normal: '16px',
-      large: '18px',
-    }[preferences.scale];
+    const scale = appearanceScales.find(
+      (option) => option.value === preferences.scale,
+    );
+    document.documentElement.style.fontSize = `${scale?.size || 14}px`;
   }, [preferences]);
   useEffect(() => {
     const old = document.getElementById('prime-theme');

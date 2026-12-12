@@ -1,3 +1,4 @@
+import { appearanceScales } from '../contexts/appearanceScales';
 import { Dialog } from 'primereact/dialog';
 import { Dropdown } from 'primereact/dropdown';
 import { Button } from 'primereact/button';
@@ -31,15 +32,7 @@ export function AppearancePanel({ visible, onHide }) {
               { label: 'Mengikuti sistem', value: 'system' },
             ],
           ],
-          [
-            'scale',
-            'Skala antarmuka',
-            [
-              { label: 'Kecil ? 14 px', value: 'small' },
-              { label: 'Normal ? 16 px', value: 'normal' },
-              { label: 'Besar ? 18 px', value: 'large' },
-            ],
-          ],
+          ['scale', 'Skala antarmuka', appearanceScales],
         ].map(([key, label, options]) => (
           <div className="field" key={key}>
             <label htmlFor={key}>{label}</label>

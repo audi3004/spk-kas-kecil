@@ -10,7 +10,7 @@ Origin wajib cocok allowlist pada POST login/refresh/logout, termasuk request ta
 
 Frontend menggunakan Axios terpusat, refresh single-flight, satu retry pada 401; Context untuk sesi dan tampilan. Konfigurasi menu menentukan route dan izin UI. Backend tetap otoritatif. Tidak ada token atau kredensial di localStorage; hanya preferensi tampilan.
 
-PrimeReact 10 styled mode menggunakan stylesheet Lara blue/teal light/dark dari paket lokal, diganti lewat link setelah selesai dimuat. Rem root 14/16/18px memengaruhi overlay di body. Tailwind 3 preflight dimatikan; urutan layer base, primereact, utilities. Warna konten memakai variabel tema PrimeReact. Sidebar desktop dapat diperkecil, mobile memakai Sidebar drawer.
+PrimeReact 10 styled mode menggunakan stylesheet Lara blue/teal light/dark dari paket lokal, diganti lewat link setelah selesai dimuat. Rem root 10/12/14/16/18px (Normal 14px) memengaruhi overlay di body. Tailwind 3 preflight dimatikan; urutan layer base, primereact, utilities. Warna konten memakai variabel tema PrimeReact. Sidebar desktop dapat diperkecil, mobile memakai Sidebar drawer.
 
 Timestamp audit UTC; tampilan bisnis kelak Asia/Jakarta. DATE dan DECIMAL baru ditambahkan saat kebutuhan bisnis disepakati. Tidak ada sync alter/force. MariaDB DDL melakukan implicit commit; migration awal harus dijalankan pada skema baru dan kegagalan parsial ditinjau sebelum rerun. Seeder eksplisit, transaksi untuk akun/role, tidak menimpa akun yang username-nya sudah ada.
 

@@ -232,3 +232,9 @@ Password awal akun baru lokal adalah `PrikasUser123!`. Daftar kredensial disimpa
 ### Aturan Rating Kriteria dalam satu menu
 
 Menu Master Data > Aturan Rating Kriteria memuat tab C1 Jenis Transaksi, C2 Waktu/Urgensi, C3 Dampak, C4 Nominal dan C5 Ketiadaan Pengganti. CRUD jenis transaksi dan kepentingan ada di C1; master dampak/pengganti menggunakan editor aturan C3/C5 yang sama. URL lama mengarah ke tab terkait. Hak akses modul disatukan pada `ratings`; jalankan `npm run migrate` untuk memindahkan izin lama `conditions`/`transactionTypes` dan login kembali bila sesi dicabut. Izin gabungan memberi akses pengaturan seluruh C1-C5. Bobot Fuzzy AHP tetap di menu Kriteria & Bobot.
+
+Skala tampilan tersedia pada Pengaturan Tampilan: Sangat kecil 10px, Kecil 12px, Normal 14px (default), Besar 16px, dan Sangat besar 18px. Pilihan disimpan pada browser dan diterapkan melalui ukuran root rem, termasuk komponen overlay.
+
+## Checklist Black Box dan UAT
+
+[Checklist Black Box Testing dan UAT PRIKAS](docs/blackbox-uat-checklist.md) berisi 60 kasus Black Box dan 10 skenario UAT, data pembanding, kolom hasil aktual/status/bukti, lembar temuan, rekap dan formulir persetujuan. Status awal Belum Diuji; isi berdasarkan pelaksanaan langsung oleh penguji/perwakilan pengguna.

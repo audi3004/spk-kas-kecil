@@ -37,11 +37,11 @@ const edit = (row) => ({
   })),
 });
 const tabs = [
-  { code: 'C1', label: 'C1 - Jenis Transaksi' },
-  { code: 'C2', label: 'C2 - Waktu / Urgensi' },
-  { code: 'C3', label: 'C3 - Dampak' },
-  { code: 'C4', label: 'C4 - Nominal' },
-  { code: 'C5', label: 'C5 - Ketiadaan Pengganti' },
+  { code: 'C1', label: 'Jenis Transaksi', hint: 'Kepentingan kebutuhan' },
+  { code: 'C2', label: 'Waktu / Urgensi', hint: 'Jarak waktu pengajuan' },
+  { code: 'C3', label: 'Dampak', hint: 'Akibat penundaan' },
+  { code: 'C4', label: 'Nominal', hint: 'Rentang nilai pengajuan' },
+  { code: 'C5', label: 'Pengganti', hint: 'Ketiadaan alternatif' },
 ];
 export function RatingCriteria() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -454,6 +454,7 @@ export function RatingCriteria() {
         />
       </div>
       <TabView
+        className="rating-criteria-tabs"
         activeIndex={tabs.findIndex((tab) => tab.code === code)}
         onTabChange={(event) =>
           confirmDiscard(() => {
@@ -464,7 +465,19 @@ export function RatingCriteria() {
         scrollable
       >
         {tabs.map((tab) => (
-          <TabPanel key={tab.code} header={tab.label} disabled={saving}>
+          <TabPanel
+            key={tab.code}
+            header={
+              <span className="rating-tab-header">
+                <span className="rating-tab-code">{tab.code}</span>
+                <span className="rating-tab-copy">
+                  <span className="rating-tab-title">{tab.label}</span>
+                  <span className="rating-tab-hint">{tab.hint}</span>
+                </span>
+              </span>
+            }
+            disabled={saving}
+          >
             {tab.code === code &&
               (code === 'C1' ? <TransactionTypes embedded /> : editor)}
           </TabPanel>
